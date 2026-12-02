@@ -1,14 +1,13 @@
 # EmberCast MVP
 
-Registro armonizado de focos de calor MODIS y VIIRS (NASA FIRMS) para Uruguay y California, servido a través de una API. Proyecto del Reto informático (UCU), Equipo 3.
+Registro armonizado de focos de calor MODIS y VIIRS (NASA FIRMS) para Uruguay, servido a través de una API. Proyecto del Reto informático (UCU), Equipo 3.
 
 ## Estructura del proyecto
 
 ```
 embercast-mvp/
 ├── data/                   datos armonizados, uno por región
-│   ├── uy/harmonized.json
-│   └── ca/harmonized.json
+│   └── uy/harmonized.json
 ├── src/
 │   └── api/                API en FastAPI
 │       ├── app/
