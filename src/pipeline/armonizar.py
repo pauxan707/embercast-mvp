@@ -20,16 +20,18 @@ import numpy as np
 import pandas as pd
 
 from .calibrar import conteo_diario, vigente
-from .config import Region, dir_raw, dir_work
+from .config import Region, dir_work
+from .descarga import cubierto_hasta
 
 TOTAL = "total"  # zona_id de las filas con el total de la región
+FUENTE_DE_SATELITE = {"Terra": "modis", "Aqua": "modis", "SNPP": "viirs-snpp", "NOAA20": "viirs-jpss1"}
 
 
-def ultimo_anio_publicado(r: Region, fuente="viirs-snpp") -> int:
-    """último año que tiene archivo anual descargado (esos años están completos, hasta el 31/12)"""
-    manifiesto = json.loads((dir_raw(r) / "manifiesto.json").read_text())
-    anios = [int(nombre.split("_")[1].split(".")[0]) for nombre in manifiesto if nombre.startswith(fuente + "_")]
-    return max(anios)
+def ultimo_dia(r: Region, cal: dict) -> date:
+    """último día que cubren los datos del sensor de referencia (archivo anual o API).
+    los días sin fuego también cuentan: si el archivo cubre el día y no hay detecciones, es un 0 real"""
+    fuentes = {FUENTE_DE_SATELITE[s] for s in cal["parametros"]["referencia"]}
+    return min(cubierto_hasta(r, f) for f in fuentes)
 
 
 def armonizar_diario(ca: pd.DataFrame, cal: dict, zonas: list, inicio: date, fin: date) -> pd.DataFrame:
@@ -102,7 +104,7 @@ def correr(r: Region) -> dict:
     zonas = sorted(z["properties"]["id"] for z in json.loads((dir_work(r) / "zonas.geojson").read_text(encoding="utf-8"))["features"])
 
     inicio = pd.to_datetime(ca["fecha"]).min().replace(day=1).date()  # desde el primer mes con datos
-    fin = date(ultimo_anio_publicado(r), 12, 31)
+    fin = ultimo_dia(r, cal)
 
     diario = armonizar_diario(ca, cal, zonas, inicio, fin)
     m = mensual(diario)

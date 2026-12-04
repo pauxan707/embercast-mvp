@@ -10,12 +10,13 @@ con varias regiones, actual.json tiene la versión vigente de cada una.
 cuando estemos en serverless, este mismo paso va a subir la carpeta al bucket y escribir actual.json al final"""
 import json
 import shutil
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 
-from .armonizar import TOTAL
+from .armonizar import FUENTE_DE_SATELITE, TOTAL
 from .config import Region, dir_calibracion, dir_releases, dir_work
+from .descarga import cubierto_hasta
 
 ARCHIVOS = ["armonizado_diario.parquet", "armonizado_mensual.parquet", "climatologia_mensual.parquet",
             "celdas_activas.parquet", "detecciones.parquet", "zonas.geojson"]
@@ -96,8 +97,14 @@ def armar_meta(r: Region, version: str, diario: pd.DataFrame, cal: dict) -> dict
     det = pd.read_parquet(dir_work(r) / "detecciones.parquet", columns=["fecha", "satelite", "estado"])
     sensores = {sat: {"desde": str(d["fecha"].min()), "hasta": str(d["fecha"].max()), "detecciones_validas": int((d["estado"] == "ok").sum())}
                 for sat, d in det.groupby("satelite")}
+    # desde qué día los datos son preliminares (NRT): FIRMS los reprocesa después y pueden cambiar un poco
+    fuente_ref = FUENTE_DE_SATELITE[cal["parametros"]["referencia"][0]]
+    hasta_definitivo = cubierto_hasta(r, fuente_ref, origenes=("archivo", "api_sp"))
+    hasta = diario["fecha"].max().date()
+    preliminar = str(hasta_definitivo + timedelta(days=1)) if hasta_definitivo and hasta_definitivo < hasta else None
     return {
         "version": version, "region": r.clave, "nombre": r.nombre, "bbox": r.bbox,
+        "preliminar_desde": preliminar,
         "generado": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "desde": str(diario["fecha"].min().date()), "hasta": str(diario["fecha"].max().date()),
         "satelites": sensores,

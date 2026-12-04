@@ -6,16 +6,26 @@ lee data/raw/<region>/firms/*.csv y escribe data/work/<region>/detecciones.parqu
   y lo cortamos en 30 y 80
 - tipo: 0 vegetación, 1 volcán, 2 fuente fija (industria, etc), 3 en el mar. los datos NRT no traen
   esta columna, así que ahí queda vacío
-- la fecha es acq_date de FIRMS, en UTC"""
+- la fecha es acq_date de FIRMS, en UTC
+
+además, al juntar todos los archivos:
+- si para una fuente y un día hay más de un archivo (archivo anual, SP de la API, NRT de la API) vale el mejor
+  y las detecciones de los otros quedan con estado "reemplazada"
+- las detecciones sin tipo (NRT) que caen en una celda de 1 km donde el histórico tuvo fuentes fijas o en el mar
+  (tipo 2 o 3) quedan con estado "fuente_fija". es la forma de filtrar industrias en los datos NRT"""
+import numpy as np
 import pandas as pd
 
-from .config import Region, dir_raw, dir_work
+from .config import CELDA_FINA, Region, dir_work
+from .descarga import PRIORIDAD, archivos_crudos
 
 SATELITES = {"Terra": "Terra", "T": "Terra", "Aqua": "Aqua", "A": "Aqua",
              "N": "SNPP", "N20": "NOAA20", "1": "NOAA20", "N21": "NOAA21"}
 
 COLUMNAS = ["fecha", "hora_utc", "lat", "lon", "sensor", "satelite", "confianza", "frp",
             "scan", "track", "dia_noche", "tipo", "producto", "estado", "archivo"]
+COLUMNAS_FIRMS = ["latitude", "longitude", "scan", "track", "acq_date", "acq_time", "satellite",
+                  "instrument", "confidence", "version", "frp", "daynight"]
 
 
 def confianza_modis(valor: pd.Series) -> pd.Series:
@@ -59,12 +69,49 @@ def normalizar(crudo: pd.DataFrame, archivo: str = "") -> pd.DataFrame:
     return d[COLUMNAS]
 
 
+def marcar_reemplazadas(det: pd.DataFrame, cobertura: pd.DataFrame) -> pd.DataFrame:
+    """cobertura tiene una fila por archivo con fuente, origen, desde y hasta. para cada fuente y día
+    vale el origen con mejor prioridad que cubra ese día; las detecciones de los demás se marcan"""
+    dias = []
+    for a in cobertura.itertuples():
+        for dia in pd.date_range(a.desde, a.hasta, freq="D"):
+            dias.append((a.fuente, dia.date(), PRIORIDAD[a.origen]))
+    mejor = pd.DataFrame(dias, columns=["fuente", "fecha", "prioridad"]).groupby(["fuente", "fecha"])["prioridad"].min()
+    det = det.copy()
+    clave = pd.MultiIndex.from_arrays([det["fuente"], det["fecha"]])
+    det.loc[det["origen"].map(PRIORIDAD).to_numpy() > mejor.reindex(clave).to_numpy(), "estado"] = "reemplazada"
+    return det
+
+
+def marcar_fuentes_fijas(det: pd.DataFrame) -> pd.DataFrame:
+    """detecciones sin tipo en celdas donde el histórico tuvo detecciones de tipo 2 o 3 -> "fuente_fija" """
+    det = det.copy()
+    i = np.floor(det["lat"].to_numpy() / CELDA_FINA).astype(np.int64)
+    j = np.floor(det["lon"].to_numpy() / CELDA_FINA).astype(np.int64)
+    celda = i * 100_000 + j  # un número por celda, para comparar rápido
+    fijas = set(celda[det["tipo"].isin([2, 3]).to_numpy()])
+    sin_tipo = det["tipo"].isna().to_numpy() & (det["estado"] == "ok").to_numpy()
+    det.loc[sin_tipo & np.isin(celda, list(fijas)), "estado"] = "fuente_fija"
+    return det
+
+
 def correr(r: Region) -> dict:
-    archivos = sorted((dir_raw(r) / "firms").glob("*.csv"))
+    archivos = archivos_crudos(r)
     if not archivos:
         raise SystemExit("No hay datos crudos: correr primero `python -m src.pipeline descargar`")
-    partes = [normalizar(pd.read_csv(a, dtype=str), a.name) for a in archivos]
-    det = pd.concat([p for p in partes if len(p)], ignore_index=True)
+    partes = []
+    for a in archivos:
+        crudo = pd.read_csv(a["ruta"], dtype=str)
+        if len(crudo) == 0:
+            continue
+        faltan = set(COLUMNAS_FIRMS) - set(crudo.columns)
+        if faltan:
+            raise SystemExit(f"{a['ruta']} no tiene las columnas {sorted(faltan)}")
+        p = normalizar(crudo, str(a["ruta"].relative_to(a["ruta"].parents[1])))
+        partes.append(p.assign(fuente=a["fuente"], origen=a["origen"]))
+    det = pd.concat(partes, ignore_index=True)
+    cobertura = pd.DataFrame(archivos)[["fuente", "origen", "desde", "hasta"]]
+    det = marcar_fuentes_fijas(marcar_reemplazadas(det, cobertura))
     det = det.sort_values(["fecha", "satelite", "hora_utc", "lat", "lon"], ignore_index=True)
 
     salida = dir_work(r) / "detecciones.parquet"

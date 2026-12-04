@@ -14,16 +14,17 @@ CELDA_GRUESA = 0.25  # ~25 km, para el mapa y el modelo
 
 @dataclass(frozen=True)
 class Fuente:
-    """un producto del archivo de FIRMS por país"""
-    nombre: str        # como aparece en la url, ej "viirs-snpp"
+    """un producto de FIRMS"""
+    nombre: str        # como aparece en la url del archivo anual, ej "viirs-snpp"
     sensor: str        # MODIS o VIIRS
     desde: int         # primer año con datos
+    api: str           # nombre en la API de FIRMS, sin el _SP / _NRT del final
 
 
 FUENTES = (
-    Fuente("modis", "MODIS", 2000),
-    Fuente("viirs-snpp", "VIIRS", 2012),
-    Fuente("viirs-jpss1", "VIIRS", 2018),  # NOAA-20, por ahora se baja pero no se usa
+    Fuente("modis", "MODIS", 2000, "MODIS"),
+    Fuente("viirs-snpp", "VIIRS", 2012, "VIIRS_SNPP"),
+    Fuente("viirs-jpss1", "VIIRS", 2018, "VIIRS_NOAA20"),  # NOAA-20, por ahora se baja pero no se usa
 )
 
 

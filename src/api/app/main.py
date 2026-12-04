@@ -23,6 +23,7 @@ TRADUCCION = {
     "viirs": "viirs", "modis_calibrado": "modis_calibrated", "terra_calibrado": "terra_calibrated", "mixto": "mixed",
     "baja": "low", "nominal": "nominal", "alta": "high",
     "ok": "ok", "no_vegetacion": "non_vegetation", "baja_confianza": "low_confidence",
+    "reemplazada": "replaced", "fuente_fija": "static_source",
 }
 
 
@@ -126,6 +127,8 @@ def meta_region(region: str = Depends(validar_region)):
     meta = store.meta(region)
     return envolver({
         "from": meta["desde"], "to": meta["hasta"],
+        # desde esta fecha los datos son NRT (casi tiempo real): FIRMS los reprocesa después y pueden cambiar
+        "preliminary_from": meta.get("preliminar_desde"),
         "satellites": {s: {"from": d["desde"], "to": d["hasta"], "detections": d["detecciones_validas"]}
                        for s, d in meta["satelites"].items()},
         "calibration": meta["calibracion"]["version"],
