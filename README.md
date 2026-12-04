@@ -84,18 +84,25 @@ Si algún control falla, la versión queda en `data/releases/_fallidas/` y la AP
 
 ## Rutas
 
-Todas van bajo el prefijo `/v1` y devuelven JSON.
+Todas van bajo el prefijo `/v1` y devuelven JSON. La API solo lee la versión publicada por el pipeline (`data/releases/actual.json`) y la consulta con DuckDB; cuando se publica una versión nueva la toma sola, sin reiniciar.
 
 | Ruta | Qué devuelve |
 | --- | --- |
-| `GET /health` | Estado del servicio y última fecha de datos de cada región |
+| `GET /health` | Estado del servicio y versión vigente de cada región |
 | `GET /regions` | Regiones con nombre, límites y zonas |
-| `GET /regions/{region}/meta` | Rango de fechas de cada sensor |
-| `GET /regions/{region}/activity` | Índice armonizado y conteos MODIS/VIIRS por día, mes o año (`from`, `to`, `agg`, `zone`) |
-| `GET /regions/{region}/calibration` | Factores de calibración y resultados de la validación |
+| `GET /regions/{region}/meta` | Rango de fechas de cada satélite y versión de la calibración |
+| `GET /regions/{region}/zones` | Límites de las zonas en GeoJSON |
+| `GET /regions/{region}/activity` | Índice armonizado (con banda de incertidumbre) y conteos MODIS/VIIRS por día, mes o año (`from`, `to`, `agg`, `zone`) |
+| `GET /regions/{region}/climatology` | Mediana y percentiles del índice para cada mes del año (`zone`) |
+| `GET /regions/{region}/cells` | Celdas activas de 1 km en GeoJSON (`date` o `from`/`to` de hasta 31 días, `bbox` opcional) |
+| `GET /regions/{region}/detections` | Detecciones originales de FIRMS de un día, también las descartadas (`date`, `sensor`) |
+| `GET /regions/{region}/calibration` | Factores de calibración y resultados de las validaciones |
+| `GET /runs/latest` | Última corrida del pipeline |
 
 Ejemplo: `GET /v1/regions/uy/activity?from=2023-01-01&to=2023-12-31&agg=month`
 
+Cada respuesta trae un bloque `meta` con la versión de los datos y el tipo de dato (`observed` para detecciones de FIRMS, `derived` para el índice armonizado). Las respuestas de `/regions/...` llevan un `ETag` con la versión vigente.
+
 ## Datos
 
-`data/<region>/harmonized.json` es una copia de la salida de `pipeline/03_harmonize.py` del repositorio de Space Apps (https://github.com/pauxan707/EmberCast-NASA-Space-Apps), con datos NASA FIRMS hasta el 31/12/2025. Si los datos están en otra carpeta, se puede indicar con la variable de entorno `DATA_DIR`.
+Los datos los genera el pipeline (ver arriba) y no van al repositorio, salvo la calibración (`data/calibracion/`). Si están en otra carpeta, se puede indicar con la variable de entorno `DATA_DIR`.
