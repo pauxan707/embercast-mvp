@@ -162,3 +162,11 @@ def test_toma_la_version_nueva_sin_reiniciar(cliente, tmp_path):
     assert despues[0]["index"] == 2 * antes[0]["index"]
     # con la versión nueva, el etag viejo ya no sirve
     assert pedir(cliente, "/regions/uy/meta", headers={"If-None-Match": etag_viejo}).status_code == 200
+
+
+
+def test_carpeta_de_datos_en_el_contenedor(monkeypatch):
+    # en la imagen el archivo está en /srv/app/store.py (ver src/api/Dockerfile), sin el repo arriba.
+    # con DATA_DIR definida no tiene que intentar calcular la ruta del repo (eso rompió el arranque en Cloud Run)
+    monkeypatch.setenv("DATA_DIR", "/tmp/data")
+    assert str(store._dir_data("/srv/app/store.py")) == "/tmp/data"
