@@ -40,6 +40,14 @@ Instalar las dependencias:
 pip install -r requirements-dev.txt
 ```
 
+Los `requirements.txt` tienen las versiones exactas de todas las dependencias (también las de las dependencias), para que la compu de cada uno, GitHub Actions y Cloud Run instalen lo mismo. Se generan a partir de los `requirements.in`, que solo dicen qué paquetes usamos. Para agregar un paquete o actualizar versiones, se edita el `.in` y se regenera con [uv](https://docs.astral.sh/uv/):
+
+```
+uv pip compile --python-version 3.12 src/api/requirements.in -o src/api/requirements.txt
+uv pip compile --python-version 3.12 src/pipeline/requirements.in -o src/pipeline/requirements.txt
+uv pip compile --python-version 3.12 requirements-dev.in -o requirements-dev.txt
+```
+
 ## Uso
 
 Levantar la API:
@@ -66,7 +74,7 @@ python -m src.pipeline normalizar uy   # esquema común -> data/work/uy/deteccio
 python -m src.pipeline grilla uy       # celdas activas de 1 km -> data/work/uy/celdas_activas.parquet
 ```
 
-La descarga usa el archivo anual de FIRMS por país (no necesita clave) y, para lo que todavía no está publicado ahí, la API de FIRMS por país. Para la API hay que definir la variable de entorno `MAP_KEY` (se pide gratis en https://firms.modaps.eosdis.nasa.gov/api/map_key/). Si para un mismo día hay datos de más de un origen, vale el archivo anual, después el procesamiento estándar (SP) y por último el casi tiempo real (NRT). Los días NRT son preliminares y la API lo indica en `/meta` (`preliminary_from`).
+La descarga usa el archivo anual de FIRMS por país (no necesita clave) y, para lo que todavía no está publicado ahí, la API de FIRMS por área (el rectángulo de la región, recortado después con el contorno del país, porque la API por país de FIRMS está deshabilitada). Para la API hay que definir la variable de entorno `MAP_KEY` (se pide gratis en https://firms.modaps.eosdis.nasa.gov/api/map_key/). Si para un mismo día hay datos de más de un origen, vale el archivo anual, después el procesamiento estándar (SP) y por último el casi tiempo real (NRT). Los días NRT son preliminares y la API lo indica en `/meta` (`preliminary_from`).
 
 La calibración entre sensores no se corre todos los días: se ajusta a mano, una vez por versión, y queda en el repositorio (`data/calibracion/uy/v1.json`). La corrida diaria aplica la versión indicada en `calibracion_vigente` (`src/pipeline/config.py`).
 

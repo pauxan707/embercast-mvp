@@ -23,7 +23,7 @@ TRADUCCION = {
     "viirs": "viirs", "modis_calibrado": "modis_calibrated", "terra_calibrado": "terra_calibrated", "mixto": "mixed",
     "baja": "low", "nominal": "nominal", "alta": "high",
     "ok": "ok", "no_vegetacion": "non_vegetation", "baja_confianza": "low_confidence",
-    "reemplazada": "replaced", "fuente_fija": "static_source",
+    "reemplazada": "replaced", "fuente_fija": "static_source", "fuera_de_pais": "outside_country",
 }
 
 
