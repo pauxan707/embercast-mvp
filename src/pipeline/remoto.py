@@ -19,7 +19,13 @@ VERSIONES_A_GUARDAR = 14  # versiones viejas que se dejan en el bucket, por si h
 
 
 def configurado() -> bool:
-    return all(os.getenv(v) for v in VARIABLES)
+    if not all(os.getenv(v) for v in VARIABLES):
+        return False
+    # error común: poner el nombre del bucket en R2_ENDPOINT. mejor cortar acá con un mensaje claro
+    if not os.environ["R2_ENDPOINT"].startswith(("https://", "http://")):
+        raise SystemExit("R2_ENDPOINT tiene que ser la url de la cuenta de R2: https://<ACCOUNT_ID>.r2.cloudflarestorage.com "
+                         f"(ahora vale {os.environ['R2_ENDPOINT']!r})")
+    return True
 
 
 def _cliente():

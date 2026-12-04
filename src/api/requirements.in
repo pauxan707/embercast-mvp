@@ -1,0 +1,6 @@
+# dependencias de la api, sin versión. las versiones exactas están en requirements.txt (ver README)
+fastapi
+uvicorn[standard]
+duckdb
+boto3
+opentelemetry-api<1.46  # fastapi 0.165.1 se rompe con la 1.46 (cambió get_logger). sacar cuando fastapi lo arregle

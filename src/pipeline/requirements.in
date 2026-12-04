@@ -1,0 +1,7 @@
+# dependencias del pipeline, sin versión. las versiones exactas están en requirements.txt (ver README)
+pandas
+pyarrow
+numpy
+shapely>=2
+duckdb
+boto3

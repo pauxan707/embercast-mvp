@@ -40,6 +40,14 @@ Instalar las dependencias:
 pip install -r requirements-dev.txt
 ```
 
+Los `requirements.txt` tienen las versiones exactas de todas las dependencias (también las de las dependencias), para que la compu de cada uno, GitHub Actions y Cloud Run instalen lo mismo. Se generan a partir de los `requirements.in`, que solo dicen qué paquetes usamos. Para agregar un paquete o actualizar versiones, se edita el `.in` y se regenera con [uv](https://docs.astral.sh/uv/):
+
+```
+uv pip compile --python-version 3.12 src/api/requirements.in -o src/api/requirements.txt
+uv pip compile --python-version 3.12 src/pipeline/requirements.in -o src/pipeline/requirements.txt
+uv pip compile --python-version 3.12 requirements-dev.in -o requirements-dev.txt
+```
+
 ## Uso
 
 Levantar la API:

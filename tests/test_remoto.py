@@ -108,3 +108,11 @@ def test_tramos_borrados_localmente_se_borran_del_bucket(bucket, tmp_path, monke
     viejo.unlink()
     remoto.subir(R, {"version": "v1", "publicada": True}, inicio=0)
     assert "raw/uy/firms_api/viirs-snpp/NRT_2026-01-01_2026-01-05.csv" not in remoto._claves(remoto._cliente(), "raw/")
+
+
+def test_endpoint_mal_configurado_da_un_error_claro(monkeypatch):
+    for var in remoto.VARIABLES:
+        monkeypatch.setenv(var, "x")
+    monkeypatch.setenv("R2_ENDPOINT", "embercast-data")  # el nombre del bucket en lugar de la url
+    with pytest.raises(SystemExit, match="R2_ENDPOINT"):
+        remoto.configurado()
