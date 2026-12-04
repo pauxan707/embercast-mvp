@@ -3,6 +3,9 @@
     python -m src.pipeline normalizar uy
     python -m src.pipeline grilla uy
     python -m src.pipeline calibrar uy v1   (esta se corre a mano)
+    python -m src.pipeline armonizar uy
+    python -m src.pipeline publicar uy
+    python -m src.pipeline diario uy        (todo lo anterior menos calibrar, es lo que corre el servidor)
 """
 import argparse
 import json
@@ -12,7 +15,7 @@ from . import config
 
 def main():
     p = argparse.ArgumentParser(prog="python -m src.pipeline")
-    p.add_argument("comando", choices=["descargar", "normalizar", "grilla", "calibrar"])
+    p.add_argument("comando", choices=["descargar", "normalizar", "grilla", "calibrar", "armonizar", "publicar", "diario"])
     p.add_argument("region", nargs="?", default="uy")
     p.add_argument("version", nargs="?", help="solo para calibrar, ej v1")
     p.add_argument("--forzar", action="store_true", help="volver a descargar todo, o sobrescribir una calibración")
@@ -31,6 +34,17 @@ def main():
     elif args.comando == "calibrar":
         from .calibrar import correr
         resultado = correr(r, args.version or r.calibracion_vigente, forzar=args.forzar)
+    elif args.comando == "armonizar":
+        from .armonizar import correr
+        resultado = correr(r)
+    elif args.comando == "publicar":
+        from .publicar import correr
+        resultado = correr(r)
+    elif args.comando == "diario":
+        # lo que corre todos los días: todo menos calibrar
+        from . import armonizar, descarga, grilla, normalizar, publicar
+        resultado = {"descargar": descarga.descargar(r, forzar=args.forzar), "normalizar": normalizar.correr(r),
+                     "grilla": grilla.correr(r), "armonizar": armonizar.correr(r), "publicar": publicar.correr(r)}
     print(json.dumps(resultado, indent=1, ensure_ascii=False, default=str))
 
 

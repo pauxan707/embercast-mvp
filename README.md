@@ -72,6 +72,16 @@ La calibración entre sensores no se corre todos los días: se ajusta a mano, un
 python -m src.pipeline calibrar uy v1  # ajusta la versión v1 (las versiones se definen en src/pipeline/calibrar.py)
 ```
 
+Después se calcula el índice y se publica una versión nueva para la API:
+
+```
+python -m src.pipeline armonizar uy    # índice diario, mensual y climatología -> data/work/uy/
+python -m src.pipeline publicar uy     # controles y publicación -> data/releases/<versión>/uy/ y data/releases/actual.json
+python -m src.pipeline diario uy       # todo lo anterior menos calibrar (lo que corre el servidor una vez por día)
+```
+
+Si algún control falla, la versión queda en `data/releases/_fallidas/` y la API sigue con la anterior. Cada corrida queda anotada en `data/releases/corridas.jsonl`.
+
 ## Rutas
 
 Todas van bajo el prefijo `/v1` y devuelven JSON.

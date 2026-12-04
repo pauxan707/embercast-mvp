@@ -1,13 +1,16 @@
 """tests del pipeline con datos chicos armados a mano (no hace falta descargar nada)"""
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
 import pytest
 import shapely
 
+from src.pipeline.armonizar import TOTAL, armonizar_diario, climatologia, mensual
 from src.pipeline.calibrar import VERSIONES, calibrar, conteo_diario, factores
 from src.pipeline.grilla import asignar_zonas, celdas_activas
 from src.pipeline.normalizar import normalizar
+from src.pipeline.publicar import control_contra_anterior, control_fechas_completas, control_valores
 
 CABECERA_MODIS = "latitude,longitude,brightness,scan,track,acq_date,acq_time,satellite,instrument,confidence,version,bright_t31,frp,daynight,type"
 CABECERA_VIIRS = "latitude,longitude,bright_ti4,scan,track,acq_date,acq_time,satellite,instrument,confidence,version,bright_ti5,frp,daynight,type"
@@ -110,3 +113,58 @@ def test_celda_con_alguna_deteccion_nrt_queda_nrt():
                         "lat": [-33.001, -33.002], "lon": [-56.001, -56.002], "frp": [1.0, 1.0],
                         "producto": ["SP", "NRT"], "estado": ["ok", "ok"]})
     assert celdas_activas(det)["producto"].tolist() == ["NRT"]
+
+
+# armonización y publicación
+CAL = {"version": "prueba", "dispersion": {"sd_log_anio": 0.1},
+       "parametros": {"modis": ["Terra", "Aqua"], "referencia": ["SNPP"], "inicio_viirs": "2012-01-20", "inicio_aqua": "2002-07-04"},
+       "zonas": [{"zona_id": "A", "k": 2.0, "kT": 8.0}, {"zona_id": "B", "k": 3.0, "kT": 9.0}]}
+
+
+def celdas(filas):
+    return pd.DataFrame(filas, columns=["zona_id", "fecha", "satelite", "celda_i", "celda_j"])
+
+
+def test_indice_usa_la_fuente_que_corresponde_a_cada_epoca():
+    ca = celdas([
+        ("A", "2001-01-01", "Terra", 1, 1),   # antes de Aqua: Terra * kT
+        ("A", "2005-01-01", "Terra", 1, 1),   # Terra + Aqua (misma celda, cuenta 1) * k
+        ("A", "2005-01-01", "Aqua", 1, 1),
+        ("A", "2005-01-01", "Aqua", 1, 2),
+        ("A", "2015-01-01", "Aqua", 1, 1),    # con VIIRS se ignora MODIS
+        ("A", "2015-01-01", "SNPP", 1, 1),
+    ])
+    d = armonizar_diario(ca, CAL, ["A", "B"], date(2001, 1, 1), date(2015, 1, 1)).set_index(["zona_id", "fecha"])
+    assert d.loc[("A", pd.Timestamp("2001-01-01")), "indice"] == 8.0
+    assert d.loc[("A", pd.Timestamp("2005-01-01")), "indice"] == 4.0
+    assert d.loc[("A", pd.Timestamp("2015-01-01")), "indice"] == 1.0
+    assert d.loc[("A", pd.Timestamp("2015-01-01")), "indice_alto"] == 1.0  # con VIIRS no hay banda
+    # la tabla es densa: también están los días sin fuego y la zona B
+    assert len(d) == 2 * len(pd.date_range("2001-01-01", "2015-01-01"))
+    assert d.loc[("B", pd.Timestamp("2001-01-01")), "indice"] == 0
+
+
+def test_mensual_y_climatologia():
+    ca = celdas([("A", f"{anio}-01-10", "SNPP", 1, j) for anio in (2013, 2014, 2015) for j in range(anio - 2012)])
+    diario = armonizar_diario(ca, CAL, ["A"], date(2013, 1, 1), date(2015, 12, 31))
+    m = mensual(diario)
+    ene = m[(m["zona_id"] == "A") & (m["mes_del_anio"] == 1)]
+    assert ene["indice"].tolist() == [1, 2, 3]
+    assert m.loc[m["zona_id"] == TOTAL, "indice"].sum() == 6
+    c = climatologia(m).set_index(["zona_id", "mes_del_anio"])
+    assert c.loc[("A", 1), "mediana"] == 2 and c.loc[("A", 1), "anios"] == 3
+
+
+def test_controles_detectan_problemas():
+    ca = celdas([("A", "2015-01-01", "SNPP", 1, 1)])
+    diario = armonizar_diario(ca, CAL, ["A"], date(2015, 1, 1), date(2015, 1, 10))
+    assert control_fechas_completas(diario) == [] and control_valores(diario) == []
+    assert control_fechas_completas(diario.drop(index=3))       # falta un día
+    roto = diario.copy()
+    roto.loc[0, "indice"] = -1
+    assert control_valores(roto)
+    # la nueva versión llega hasta antes que la anterior
+    assert control_contra_anterior(diario[diario["fecha"] < "2015-01-05"], diario)
+    # el histórico cambió mucho
+    duplicado = diario.assign(indice=diario["indice"] * 2)
+    assert control_contra_anterior(duplicado, diario)
