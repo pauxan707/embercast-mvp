@@ -1,6 +1,7 @@
 """unico modulo que sabe donde y como se guardan los datos.
 lee la versión vigente de cada región (releases/actual.json) y consulta los parquet con duckdb.
-la api nunca recalcula nada, solo lee lo que publicó el pipeline"""
+la api nunca recalcula nada, solo lee lo que publicó el pipeline.
+si están las variables R2_*, antes trae los datos del bucket (ver sincronizar.py)"""
 import json
 import os
 import threading
@@ -8,6 +9,8 @@ from functools import lru_cache
 from pathlib import Path
 
 import duckdb
+
+from . import sincronizar
 
 DIR_RELEASES = Path(os.getenv("DATA_DIR", Path(__file__).resolve().parents[3] / "data")) / "releases"
 
@@ -19,6 +22,7 @@ _actual = {"mtime": None, "datos": {}}
 def vigentes() -> dict:
     """contenido de actual.json. se vuelve a leer solo si el archivo cambió,
     así cuando el pipeline publica una versión nueva la api la toma sin reiniciar"""
+    sincronizar.quizas_sincronizar(DIR_RELEASES)  # en Cloud Run trae la versión vigente desde R2
     ruta = DIR_RELEASES / "actual.json"
     if not ruta.exists():
         return {}

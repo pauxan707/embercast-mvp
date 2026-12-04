@@ -37,7 +37,7 @@ source .venv/bin/activate       # Linux / Mac
 Instalar las dependencias:
 
 ```
-pip install -r src/api/requirements.txt -r src/pipeline/requirements.txt
+pip install -r requirements-dev.txt
 ```
 
 ## Uso
@@ -104,6 +104,18 @@ Todas van bajo el prefijo `/v1` y devuelven JSON. La API solo lee la versión pu
 Ejemplo: `GET /v1/regions/uy/activity?from=2023-01-01&to=2023-12-31&agg=month`
 
 Cada respuesta trae un bloque `meta` con la versión de los datos y el tipo de dato (`observed` para detecciones de FIRMS, `derived` para el índice armonizado). Las respuestas de `/regions/...` llevan un `ETag` con la versión vigente.
+
+## Despliegue
+
+Todo corre sin servidor propio:
+
+- **Pipeline:** GitHub Actions (`.github/workflows/pipeline-diario.yml`) corre `python -m src.pipeline diario uy` todos los días a las 07:17 de Uruguay, o a mano con *Run workflow*. Al empezar baja de R2 lo que ya había y al terminar sube la versión nueva.
+- **Datos:** un bucket de Cloudflare R2 con la misma estructura que `data/` (`raw/`, `releases/`).
+- **API:** Cloud Run (`.github/workflows/deploy-api.yml`), que se despliega cuando cambia `src/api/` en `main`. Al arrancar baja de R2 la versión vigente y cada 10 minutos se fija si hay una nueva.
+
+Secrets del repositorio: `MAP_KEY`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (lectura y escritura, para el pipeline), `R2_READ_ACCESS_KEY_ID`, `R2_READ_SECRET_ACCESS_KEY` (solo lectura, para la API) y `GCP_SA_KEY`. Variables: `R2_ENDPOINT`, `R2_BUCKET`, `GCP_PROJECT`, `GCP_REGION`.
+
+La primera vez, correr primero el pipeline y después desplegar la API (si no, la API arranca sin datos).
 
 ## Datos
 

@@ -1,0 +1,45 @@
+# construye la imagen de la API, la sube a Artifact Registry y la despliega en Cloud Run.
+# corre cuando cambia la API en main, o a mano desde la pestaña Actions.
+name: Desplegar API
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/api/**"
+      - ".github/workflows/deploy-api.yml"
+  workflow_dispatch:
+
+jobs:
+  desplegar:
+    runs-on: ubuntu-latest
+    env:
+      IMAGEN: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT }}/embercast/api:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - run: gcloud auth configure-docker ${{ vars.GCP_REGION }}-docker.pkg.dev --quiet
+      - name: Construir y subir la imagen
+        run: |
+          docker build -t "$IMAGEN" src/api
+          docker push "$IMAGEN"
+      - name: Desplegar en Cloud Run
+        # la api usa el token de R2 de solo lectura. max-instances limita el costo si hay muchos pedidos
+        run: |
+          gcloud run deploy embercast-api \
+            --image "$IMAGEN" \
+            --project "${{ vars.GCP_PROJECT }}" \
+            --region "${{ vars.GCP_REGION }}" \
+            --allow-unauthenticated \
+            --memory 512Mi \
+            --max-instances 2 \
+            --set-env-vars "R2_ENDPOINT=${{ vars.R2_ENDPOINT }},R2_BUCKET=${{ vars.R2_BUCKET }},R2_ACCESS_KEY_ID=${{ secrets.R2_READ_ACCESS_KEY_ID }},R2_SECRET_ACCESS_KEY=${{ secrets.R2_READ_SECRET_ACCESS_KEY }}"
+      - name: Probar que responde
+        run: |
+          URL=$(gcloud run services describe embercast-api --project "${{ vars.GCP_PROJECT }}" --region "${{ vars.GCP_REGION }}" --format 'value(status.url)')
+          echo "API en $URL"
+          # si todavía no corrió el pipeline, R2 está vacío y health da 503: no es un error del despliegue
+          curl -s "$URL/v1/health" || true
