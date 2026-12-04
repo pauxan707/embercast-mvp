@@ -1,3 +1,7 @@
 .venv/
 __pycache__/
 .pytest_cache/
+# datos generados por el pipeline (se regeneran con python -m src.pipeline)
+data/raw/
+data/work/
+data/releases/

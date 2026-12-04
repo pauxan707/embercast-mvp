@@ -37,7 +37,7 @@ source .venv/bin/activate       # Linux / Mac
 Instalar las dependencias:
 
 ```
-pip install -r src/api/requirements.txt
+pip install -r src/api/requirements.txt -r src/pipeline/requirements.txt
 ```
 
 ## Uso
@@ -54,6 +54,22 @@ Correr los tests:
 
 ```
 python -m pytest
+```
+
+## Pipeline de armonización
+
+Cada paso lee lo que dejó el anterior:
+
+```
+python -m src.pipeline descargar uy    # FIRMS + límites de zonas -> data/raw/uy/
+python -m src.pipeline normalizar uy   # esquema común -> data/work/uy/detecciones.parquet
+python -m src.pipeline grilla uy       # celdas activas de 1 km -> data/work/uy/celdas_activas.parquet
+```
+
+La calibración entre sensores no se corre todos los días: se ajusta a mano, una vez por versión, y queda en el repositorio (`data/calibracion/uy/v1.json`). La corrida diaria aplica la versión indicada en `calibracion_vigente` (`src/pipeline/config.py`).
+
+```
+python -m src.pipeline calibrar uy v1  # ajusta la versión v1 (las versiones se definen en src/pipeline/calibrar.py)
 ```
 
 ## Rutas
