@@ -12,7 +12,18 @@ import duckdb
 
 from . import sincronizar
 
-DIR_RELEASES = Path(os.getenv("DATA_DIR", Path(__file__).resolve().parents[3] / "data")) / "releases"
+
+
+def _dir_data(archivo=__file__) -> Path:
+    """carpeta de datos: DATA_DIR si está definida (en el contenedor es /tmp/data), si no <raiz del repo>/data.
+    ojo: no usar os.getenv("DATA_DIR", <ruta del repo>) porque python calcula la ruta del repo igual, y en el
+    contenedor (/srv/app/store.py) no hay tres carpetas arriba: eso hacía fallar el arranque en Cloud Run"""
+    if os.getenv("DATA_DIR"):
+        return Path(os.environ["DATA_DIR"])
+    return Path(archivo).resolve().parents[3] / "data"
+
+
+DIR_RELEASES = _dir_data() / "releases"
 
 _con = duckdb.connect()  # base en memoria, solo la usamos para leer parquet
 _lock = threading.Lock()
