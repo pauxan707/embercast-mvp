@@ -1,67 +1,152 @@
-"""unico modulo que sabe dobde y como se guardan los datos"""
+"""unico modulo que sabe donde y como se guardan los datos.
+lee la versión vigente de cada región (releases/actual.json) y consulta los parquet con duckdb.
+la api nunca recalcula nada, solo lee lo que publicó el pipeline.
+si están las variables R2_*, antes trae los datos del bucket (ver sincronizar.py)"""
 import json
-import os #para acceder despues a la variable de data_dir
-from datetime import date, timedelta
-from functools import lru_cache #cache de las funciones, no volver a cargar datos
+import os
+import threading
+from functools import lru_cache
 from pathlib import Path
 
-DATA_DIR = Path(os.getenv("DATA_DIR", Path(__file__).resolve().parents[3] / "data"))
+import duckdb
+
+from . import sincronizar
+
+DIR_RELEASES = Path(os.getenv("DATA_DIR", Path(__file__).resolve().parents[3] / "data")) / "releases"
+
+_con = duckdb.connect()  # base en memoria, solo la usamos para leer parquet
+_lock = threading.Lock()
+_actual = {"mtime": None, "datos": {}}
 
 
-def listar_regiones():
-    """devuelve lista ord alfb con nombres de regiones que hay en la carpeta de datos armonizados"""
-    regiones = []
+def vigentes() -> dict:
+    """contenido de actual.json. se vuelve a leer solo si el archivo cambió,
+    así cuando el pipeline publica una versión nueva la api la toma sin reiniciar"""
+    sincronizar.quizas_sincronizar(DIR_RELEASES)  # en Cloud Run trae la versión vigente desde R2
+    ruta = DIR_RELEASES / "actual.json"
+    if not ruta.exists():
+        return {}
+    mtime = ruta.stat().st_mtime
+    with _lock:
+        if mtime != _actual["mtime"]:
+            _actual["datos"] = json.loads(ruta.read_text(encoding="utf-8"))
+            _actual["mtime"] = mtime
+        return _actual["datos"]
 
-    for archivo in DATA_DIR.glob("*/harmonized.json"):
-        nombre = archivo.parent.name
-        regiones.append(nombre)
 
-    regiones.sort()
+def listar_regiones() -> list:
+    return sorted(vigentes())
 
-    return regiones
 
-@lru_cache
-def cargar(region):
-    """devuelve los datos como un diccionario"""
-    archivo = DATA_DIR / region / "harmonized.json"
+def version(region: str) -> str:
+    return vigentes()[region]["version"]
 
-    with open(archivo, "r", encoding="utf-8") as f:
-        datos = json.load(f)
 
-    return datos
+def _carpeta(region: str) -> Path:
+    return DIR_RELEASES / version(region) / region
 
-@lru_cache
-def serie_diaria(region, zona_pedida=None):
-    """devuelve los datos de la region dia por dia: fecha, cant celdas MODIS y VIIRS, indice armonizado"""
-    datos = cargar(region)
-    meta = datos["meta"]
-    cant_dias = meta["nDays"]
-    modis = [0] * cant_dias
-    viirs = [0] * cant_dias
-    indice = [0.0] * cant_dias
-    for zona in datos["depts"]:
-        if zona_pedida is not None and zona["id"] != zona_pedida:
-            continue
-        for i, m, v, t in zona["days"]: #i es el dia, m celdas modis, v celdas viirs, t terra
-            modis[i] += m
-            viirs[i] += v
-            #sai ya hay datos de VIIRS, usamos esos datos
-            if i >= meta["viirsStart"]:
-                indice[i] += v
-            #si todavia no hay VIIRS, usamos MODIS calibrado
-            elif i >= meta["aquaStart"]:
-                indice[i] += zona["k"] * m
-            #en los dias anteriores usamos solamente Terra
-            else:
-                indice[i] += zona["kT"] * t
-    inicio = date.fromisoformat(meta["start"])
-    resultados = []
 
-    for i in range(cant_dias):
-        fecha = inicio + timedelta(days=i)
+def _tabla(region: str, nombre: str) -> str:
+    """ruta del parquet como texto para usar en el FROM de duckdb"""
+    return str(_carpeta(region) / f"{nombre}.parquet")
 
-        resultados.append(
-            (fecha, modis[i], viirs[i], indice[i])
-        )
 
-    return resultados
+def consultar(sql: str, parametros: list | None = None) -> list[dict]:
+    """corre una consulta y devuelve una lista de diccionarios (una por fila).
+    cada consulta usa su propio cursor porque la api atiende varios pedidos a la vez"""
+    cur = _con.cursor()
+    try:
+        res = cur.execute(sql, parametros or [])
+        columnas = [c[0] for c in res.description]
+        return [dict(zip(columnas, fila)) for fila in res.fetchall()]
+    finally:
+        cur.close()
+
+
+# archivos json chicos. el cache es por versión, así cuando cambia la versión se leen de nuevo
+@lru_cache(maxsize=32)
+def _json(region: str, ver: str, archivo: str) -> dict:
+    return json.loads((DIR_RELEASES / ver / region / archivo).read_text(encoding="utf-8"))
+
+
+def meta(region: str) -> dict:
+    return _json(region, version(region), "meta.json")
+
+
+def zonas(region: str) -> dict:
+    """geojson con los límites de las zonas"""
+    return _json(region, version(region), "zonas.geojson")
+
+
+def calibracion(region: str) -> dict:
+    return _json(region, version(region), "calibracion.json")
+
+
+# consultas
+FORMATO_PERIODO = {"day": "%Y-%m-%d", "month": "%Y-%m", "year": "%Y"}
+
+
+def actividad(region, desde, hasta, agrupacion, zona=None) -> list[dict]:
+    """índice armonizado y conteos por día, mes o año. sin zona es el total de la región"""
+    filtros, parametros = ["fecha >= ?", "fecha <= ?"], [desde, hasta]
+    if zona:
+        filtros.append("zona_id = ?")
+        parametros.append(zona)
+    # el formato sale de un diccionario fijo, no de lo que manda el usuario, así que se puede meter en el sql
+    formato = FORMATO_PERIODO[agrupacion]
+    return consultar(f"""
+        select strftime(fecha, '{formato}') as period,
+               sum(celdas_modis)::int as modis_cells,
+               sum(celdas_viirs)::int as viirs_cells,
+               round(sum(indice), 2) as index,
+               round(sum(indice_bajo), 2) as index_low,
+               round(sum(indice_alto), 2) as index_high,
+               case when count(distinct fuente) = 1 then any_value(fuente) else 'mixto' end as source
+        from read_parquet('{_tabla(region, "armonizado_diario")}')
+        where {" and ".join(filtros)}
+        group by period order by period""", parametros)
+
+
+def climatologia(region, zona) -> list[dict]:
+    return consultar(f"""
+        select mes_del_anio as month, round(mediana, 2) as median, round(p25, 2) as p25, round(p75, 2) as p75,
+               round(media, 2) as mean, round(minimo, 2) as min, round(maximo, 2) as max, anios as years,
+               desde as years_from, hasta as years_to
+        from read_parquet('{_tabla(region, "climatologia_mensual")}')
+        where zona_id = ? order by month""", [zona])
+
+
+def celdas(region, desde, hasta, bbox=None) -> list[dict]:
+    """celdas activas de 1 km entre dos fechas. si la vio más de un satélite el mismo día queda una sola fila"""
+    filtros, parametros = ["fecha >= ?", "fecha <= ?"], [desde, hasta]
+    if bbox:
+        lon_min, lat_min, lon_max, lat_max = bbox
+        filtros.append("celda_j >= floor(? / 0.01) and celda_j <= floor(? / 0.01) and celda_i >= floor(? / 0.01) and celda_i <= floor(? / 0.01)")
+        parametros += [lon_min, lon_max, lat_min, lat_max]
+    return consultar(f"""
+        select fecha, celda_i, celda_j, zona_id,
+               list(distinct satelite order by satelite) as satelites,
+               sum(n_detecciones)::int as detecciones, max(frp_max) as frp_max
+        from read_parquet('{_tabla(region, "celdas_activas")}')
+        where {" and ".join(filtros)}
+        group by fecha, celda_i, celda_j, zona_id order by fecha, celda_i, celda_j""", parametros)
+
+
+def detecciones(region, fecha, sensor=None) -> list[dict]:
+    """detecciones originales de FIRMS de un día, también las que se descartaron (con el motivo)"""
+    filtros, parametros = ["fecha = ?"], [fecha]
+    if sensor:
+        filtros.append("sensor = ?")
+        parametros.append(sensor)
+    return consultar(f"""
+        select fecha, hora_utc, lat, lon, sensor, satelite, confianza, frp, estado
+        from read_parquet('{_tabla(region, "detecciones")}')
+        where {" and ".join(filtros)} order by hora_utc, lat, lon""", parametros)
+
+
+def ultima_corrida() -> dict | None:
+    ruta = DIR_RELEASES / "corridas.jsonl"
+    if not ruta.exists():
+        return None
+    lineas = ruta.read_text(encoding="utf-8").strip().splitlines()
+    return json.loads(lineas[-1]) if lineas else None

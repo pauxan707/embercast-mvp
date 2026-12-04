@@ -1,0 +1,6 @@
+pandas
+pyarrow
+numpy
+shapely>=2
+duckdb
+boto3

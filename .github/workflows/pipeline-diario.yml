@@ -1,0 +1,32 @@
+# corre el pipeline todos los días y deja la versión nueva en R2. también se puede correr a mano
+# desde la pestaña Actions (botón "Run workflow"). solo funciona con el archivo en la rama main.
+name: Pipeline diario
+
+on:
+  schedule:
+    - cron: "17 10 * * *"  # 10:17 UTC = 07:17 en Uruguay
+  workflow_dispatch:
+
+concurrency:
+  group: pipeline   # nunca dos corridas a la vez
+  cancel-in-progress: false
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r src/pipeline/requirements.txt
+      - name: Descargar, armonizar y publicar
+        run: python -m src.pipeline diario uy
+        env:
+          MAP_KEY: ${{ secrets.MAP_KEY }}
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}

@@ -1,0 +1,6 @@
+# todo lo necesario para correr el pipeline, la api y los tests en una compu
+-r src/api/requirements.txt
+-r src/pipeline/requirements.txt
+pytest
+httpx
+moto[server]
