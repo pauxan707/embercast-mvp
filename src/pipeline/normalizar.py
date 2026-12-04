@@ -12,11 +12,16 @@ además, al juntar todos los archivos:
 - si para una fuente y un día hay más de un archivo (archivo anual, SP de la API, NRT de la API) vale el mejor
   y las detecciones de los otros quedan con estado "reemplazada"
 - las detecciones sin tipo (NRT) que caen en una celda de 1 km donde el histórico tuvo fuentes fijas o en el mar
-  (tipo 2 o 3) quedan con estado "fuente_fija". es la forma de filtrar industrias en los datos NRT"""
+  (tipo 2 o 3) quedan con estado "fuente_fija". es la forma de filtrar industrias en los datos NRT
+- la API de FIRMS devuelve un rectángulo: lo que cae fuera del país queda con estado "fuera_de_pais"
+  (el archivo anual ya viene recortado por FIRMS)"""
+import json
+
 import numpy as np
 import pandas as pd
+import shapely
 
-from .config import CELDA_FINA, Region, dir_work
+from .config import CELDA_FINA, MARGEN_PAIS, Region, dir_raw, dir_work
 from .descarga import PRIORIDAD, archivos_crudos
 
 SATELITES = {"Terra": "Terra", "T": "Terra", "Aqua": "Aqua", "A": "Aqua",
@@ -95,6 +100,23 @@ def marcar_fuentes_fijas(det: pd.DataFrame) -> pd.DataFrame:
     return det
 
 
+def marcar_fuera_de_pais(det: pd.DataFrame, pais) -> pd.DataFrame:
+    """las detecciones de la API que no caen dentro del país (más el margen) -> "fuera_de_pais" """
+    det = det.copy()
+    de_api = det["origen"].str.startswith("api").to_numpy()
+    if de_api.any():
+        zona = pais.buffer(MARGEN_PAIS)
+        shapely.prepare(zona)  # acelera contains_xy cuando son muchos puntos
+        dentro = shapely.contains_xy(zona, det["lon"].to_numpy(), det["lat"].to_numpy())
+        det.loc[de_api & ~dentro, "estado"] = "fuera_de_pais"
+    return det
+
+
+def cargar_pais(r: Region):
+    geo = json.loads((dir_raw(r) / "pais.geojson").read_text(encoding="utf-8"))
+    return shapely.union_all([shapely.geometry.shape(f["geometry"]) for f in geo["features"]])
+
+
 def correr(r: Region) -> dict:
     archivos = archivos_crudos(r)
     if not archivos:
@@ -111,6 +133,8 @@ def correr(r: Region) -> dict:
         partes.append(p.assign(fuente=a["fuente"], origen=a["origen"]))
     det = pd.concat(partes, ignore_index=True)
     cobertura = pd.DataFrame(archivos)[["fuente", "origen", "desde", "hasta"]]
+    if det["origen"].str.startswith("api").any():
+        det = marcar_fuera_de_pais(det, cargar_pais(r))
     det = marcar_fuentes_fijas(marcar_reemplazadas(det, cobertura))
     det = det.sort_values(["fecha", "satelite", "hora_utc", "lat", "lon"], ignore_index=True)
 

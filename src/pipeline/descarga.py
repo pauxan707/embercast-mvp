@@ -3,9 +3,12 @@
 - focos de FIRMS, de dos lugares:
   - archivo anual por país (firms/<fuente>_<año>.csv). no necesita clave, pero un año aparece recién
     cuando FIRMS lo publica (si da 404 se saltea)
-  - API de FIRMS por país (firms_api/<fuente>/<SP|NRT>_<desde>_<hasta>.csv), para lo que todavía no está
-    en el archivo anual. necesita la variable de entorno MAP_KEY. se pide de a 5 días como máximo
-- límites de las zonas: geoBoundaries (licencia ODbL, OpenStreetMap)
+  - API de FIRMS por área (firms_api/<fuente>/<SP|NRT>_<desde>_<hasta>.csv), para lo que todavía no está
+    en el archivo anual. necesita la variable de entorno MAP_KEY. se pide de a 5 días como máximo.
+    la API por país de FIRMS está deshabilitada, así que se pide el rectángulo de la región y normalizar
+    descarta lo que cae fuera del país (con el contorno de pais.geojson)
+- límites de las zonas (zonas.geojson, simplificado) y del país (pais.geojson, en alta resolución, para
+  recortar los datos de la API): geoBoundaries (licencia ODbL, OpenStreetMap)
 
 el nombre de cada archivo dice qué fechas cubre. normalizar usa eso para decidir qué dato vale cuando
 hay más de uno para el mismo día (archivo anual > SP de la API > NRT de la API)
@@ -170,20 +173,22 @@ def descargar_api(r: Region, manifiesto: dict, forzar: bool, hoy: date | None = 
         if destino.exists() and not (forzar or p["rehacer"]):
             return nombre, "en caché"
         dias = (p["hasta"] - p["desde"]).days + 1
-        url = f"{BASE_API}/country/csv/{clave}/{p['api']}/{r.iso3}/{dias}/{p['desde']}"
+        lat_min, lat_max, lon_min, lon_max = r.bbox
+        area = f"{lon_min},{lat_min},{lon_max},{lat_max}"  # oeste, sur, este, norte
+        url = f"{BASE_API}/area/csv/{clave}/{p['api']}/{area}/{dias}/{p['desde']}"
         for intento in range(3):
             try:
                 with urllib.request.urlopen(urllib.request.Request(url, headers=CABECERAS), timeout=120) as resp:
                     texto = resp.read().decode()
                 # la API devuelve 200 también cuando hay un error (clave inválida, límite de pedidos)
-                if not texto.startswith(("country_id", "latitude")):
-                    raise RuntimeError(texto[:100])
+                if not texto.startswith("latitude"):
+                    raise RuntimeError(f"FIRMS respondió: {texto[:100]!r}")
                 destino.write_text(texto)
                 manifiesto[nombre] = _info(url.replace(clave, "<MAP_KEY>"), destino)  # la clave no se guarda
                 return nombre, "descargado"
             except Exception as e:  # noqa: BLE001
                 error = e
-        return nombre, f"FALLÓ: {error}"
+        return nombre, f"FALLÓ: {str(error).replace(clave, '<MAP_KEY>')}"
 
     resumen = {}
     with ThreadPoolExecutor(3) as ex:
@@ -211,19 +216,25 @@ def descargar(r: Region, forzar: bool = False) -> dict:
     resumen = descargar_anuales(r, manifiesto, forzar)
     resumen.update(descargar_api(r, manifiesto, forzar))
 
-    # límites de las zonas
-    destino = raiz / "zonas.geojson"
-    if not destino.exists() or forzar:
-        api = f"https://www.geoboundaries.org/api/current/gbOpen/{r.iso3}/{r.nivel_zonas}/"
+    # límites: las zonas simplificadas (alcanza para asignar celdas) y el país en alta resolución
+    # (para recortar los datos de la API por área)
+    for nombre, nivel, version in [("zonas.geojson", r.nivel_zonas, "simplifiedGeometryGeoJSON"),
+                                   ("pais.geojson", "ADM0", "gjDownloadURL")]:
+        destino = raiz / nombre
+        if destino.exists() and not forzar:
+            continue
+        api = f"https://www.geoboundaries.org/api/current/gbOpen/{r.iso3}/{nivel}/"
         with urllib.request.urlopen(urllib.request.Request(api, headers=CABECERAS), timeout=60) as resp:
             meta = json.load(resp)
-        info = _bajar(meta["simplifiedGeometryGeoJSON"], destino)
+        info = _bajar(meta[version], destino)
         info["licencia"] = meta.get("boundaryLicense")
-        manifiesto[destino.name] = info
-        resumen[destino.name] = "descargado"
+        manifiesto[nombre] = info
+        resumen[nombre] = "descargado"
 
     ruta_manifiesto.write_text(json.dumps(manifiesto, indent=1, sort_keys=True))
-    fallas = [k for k, v in resumen.items() if str(v).startswith("FALLÓ")]
+    fallas = {k: v for k, v in resumen.items() if str(v).startswith("FALLÓ")}
     if fallas:
-        raise SystemExit(f"fallaron {len(fallas)} descargas: {fallas[:5]}")
+        # se muestran algunas con el motivo, para saber qué pasó sin tener que adivinar
+        ejemplos = "\n".join(f"  {k}: {v}" for k, v in list(fallas.items())[:5])
+        raise SystemExit(f"fallaron {len(fallas)} descargas, por ejemplo:\n{ejemplos}")
     return resumen

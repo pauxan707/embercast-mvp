@@ -10,6 +10,8 @@ DATA_DIR = Path(os.getenv("DATA_DIR", RAIZ / "data"))
 # tamaño de las celdas en grados. la grilla es la misma para todas las regiones
 CELDA_FINA = 0.01    # ~1 km, la que usamos para contar celdas activas
 CELDA_GRUESA = 0.25  # ~25 km, para el mapa y el modelo
+MARGEN_PAIS = 0.005  # ~500 m. los datos de la API se recortan con el contorno del país más este margen
+                     # (con este margen el recorte coincide en un 99,97 % con la asignación por país de FIRMS)
 
 
 @dataclass(frozen=True)
