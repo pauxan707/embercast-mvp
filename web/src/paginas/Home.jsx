@@ -29,7 +29,7 @@ const CASOS = [
 export default function Home(){
     return(
     <>
-        <section className="contenedor">
+        <section className="contenedor inicio">
             <h1 className="titulo-grande">Observa el riesgo antes de que sea un incendio</h1>
             <div className="botones">
                 <Link className="boton negro" to="/mapa">Ver mis zonas</Link>

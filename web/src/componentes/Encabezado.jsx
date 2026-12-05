@@ -4,7 +4,7 @@ export default function Encabezado() {
   return (
     <header className="encabezado">
         <div className="contenedor">
-            <img src="/logo.svg" alt="EmberCast" />
+            <img className="logo" src="/logo.svg" alt="EmberCast" />
             <nav>
                 <NavLink to="/">Home</NavLink>
                 <NavLink to="/about">About Us</NavLink>
@@ -13,7 +13,7 @@ export default function Encabezado() {
                 <NavLink to="/resources">Resources</NavLink>
             
             </nav>
-            <a className="encabezadoBoton" href="https://github.com/pauxan707/embercast-mvp" target="_blank" rel="noreferrer">
+            <a className="boton-chico" href="https://github.com/pauxan707/embercast-mvp" target="_blank" rel="noreferrer">
             Be Part of us </a>
       </div>
     </header>

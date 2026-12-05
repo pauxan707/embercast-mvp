@@ -15,12 +15,12 @@ body {
 }
 
 .titulo-grande {
-  font-size: 85px;
+  font-size: 56px;
   font-weight: 700;
 }
 
 .titulo-seccion {
-  font-size: 48px;
+  font-size: 36px;
   font-weight: 700;
 }
 
@@ -32,7 +32,7 @@ body {
 
 .boton {
   display: inline-block;
-  padding: 14px 40px;
+  padding: 12px 30px;
   border-radius: 21px;
   font-size: 24px;
   color: white;
@@ -67,7 +67,7 @@ header nav a {
 .boton-chico {
   background: #451e1e;
   color: white;
-  padding: 6px 70px;
+  padding: 6px 25px;
   border-radius: 21px;
   font-size: 18px;
 }
@@ -76,7 +76,7 @@ header nav a {
 .pie-texto {
   background: #f2ede3;
   padding: 50px 0;
-  font-size: 24px;
+  font-size: 14px;
   font-weight: 300;
 }
 
@@ -88,19 +88,19 @@ header nav a {
   display: block;
   background: black;
   color: white;
-  padding: 50px;
+  padding: 30px;
   text-align: center;
-  font-size: 24px;
+  font-size: 18px;
   font-weight: 700;
 }
 
 /*Home*/
-.contenedor {
-  padding-top: 140px;
+.inicio {
+  padding-top: 80px;
 }
 
 .botones {
-  margin-top: 80px;
+  margin-top: 40px;
 }
 
 .botones a {
@@ -108,7 +108,7 @@ header nav a {
 }
 
 .casos {
-  margin-top: 120px;
+  margin-top: 90px;
 }
 
 .tarjetas {
@@ -135,7 +135,7 @@ header nav a {
 }
 
 .caso h3 {
-  font-size: 40px;
+  font-size: 30px;
   font-weight: 600;
 }
 
@@ -145,7 +145,7 @@ header nav a {
 }
 
 .descripcion {
-  font-size: 17px;
+  font-size: 15px;
   line-height: 1.5;
 }
 
@@ -154,17 +154,17 @@ header nav a {
 }
 
 .como {
-  margin-top: 140px;
-  margin-bottom: 140px;
+  margin-top: 80px;
+  margin-bottom: 80px;
 }
 
 .como h2 {
-  font-size: 60px;
+  font-size: 40px;
   font-weight: 600;
 }
 
 .como p {
-  font-size: 40px;
+  font-size: 25px;
   margin: 24px 0 40px;
 }
 

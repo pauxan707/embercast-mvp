@@ -1,7 +1,7 @@
 export default function PieDePagina(){
     return(
         <footer>
-            <div className="pie">
+            <div className="pie-texto">
                 <div className="contenedor">
                     <p>EmberCast - Reto Informático NASA Space Apps Challenge 2026 - Harmonization of MODIS and VIIRS Hot Spots
                     <br/>
@@ -10,7 +10,7 @@ export default function PieDePagina(){
                     </p>
                 </div>
             </div>
-            <a className="pie" href="https://github.com/pauxan707" target="_blank" rel="noreferrer">Github: pauxan</a>
+            <a className="pie-github" href="https://github.com/pauxan707" target="_blank" rel="noreferrer">Github: pauxan</a>
         </footer>
     );
 }
