@@ -169,6 +169,49 @@ def climatologia(region: str = Depends(validar_region), zona: str | None = Query
     return envolver(store.climatologia(region, zona or "total"), region, "derived")
 
 
+def nivel(indice, p25, p75, maximo):
+    """compara un valor con lo normal: low (debajo del percentil 25), normal, high (arriba del 75)
+    o record (arriba del máximo histórico)"""
+    if indice > maximo:
+        return "record"
+    if indice > p75:
+        return "high"
+    if indice < p25:
+        return "low"
+    return "normal"
+
+
+@v1.get("/regions/{region}/zones/summary")
+def resumen_zonas(region: str = Depends(validar_region), mes: str = Query(..., alias="month", pattern=r"^\d{4}-\d{2}$")):
+    """para cada zona, la actividad de un mes (AAAA-MM) frente a lo normal para ese mes del año.
+    si el mes todavía no terminó, lo normal se escala por la parte del mes que hay (partial: true)"""
+    nombres = {f["properties"]["id"]: f["properties"]["nombre"] for f in store.zonas(region)["features"]}
+    filas = store.resumen_zonas(region, mes)
+    if not filas:
+        raise HTTPException(404, f"No hay datos para {mes}")
+    salida = []
+    for f in filas:
+        fraccion = f["days"] / f["days_in_month"]
+        normal = {k: round(f[k] * fraccion, 2) for k in ("median", "p25", "p75", "max")}
+        salida.append({
+            "zone": f["zone"], "name": nombres.get(f["zone"], "Total"), "index": f["index"],
+            **normal, "partial": f["days"] < f["days_in_month"],
+            "ratio": round(f["index"] / normal["median"], 2) if normal["median"] > 0 else None,
+            "level": nivel(f["index"], normal["p25"], normal["p75"], normal["max"]),
+        })
+    return envolver(salida, region, "derived")
+
+
+@v1.get("/regions/{region}/zones/climatology")
+def climatologia_zonas(region: str = Depends(validar_region), mes: int = Query(..., alias="month", ge=1, le=12)):
+    """lo típico de cada zona en un mes del año, ordenado de menos a más actividad (para el planificador)"""
+    nombres = {f["properties"]["id"]: f["properties"]["nombre"] for f in store.zonas(region)["features"]}
+    filas = store.climatologia_zonas(region, mes)
+    for f in filas:
+        f["name"] = nombres.get(f["zone"], f["zone"])
+    return envolver(filas, region, "derived")
+
+
 @v1.get("/regions/{region}/cells")
 def celdas(
     region: str = Depends(validar_region),

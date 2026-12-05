@@ -23,6 +23,8 @@ const CASOS = [
     titulo: "Responder y evaluar",
     audiencia: "EQUIPOS DE RESPUESTA, GESTORES DE TIERRAS, ASEGURADORAS, CIENTÍFICOS",
     descripcion: "Compará cada temporada con el registro armonizado de 25 años, celda por celda, y con las detecciones originales de cada satélite.",
+    enlace: "Ver el calendario →",
+    destino: "/calendario",
   },
 ];
 

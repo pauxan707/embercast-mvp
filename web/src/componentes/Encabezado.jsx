@@ -7,8 +7,9 @@ export default function Encabezado() {
             <nav>
                 <NavLink to="/">Home</NavLink>
                 <NavLink to="/about">About Us</NavLink>
+                <NavLink to="/calendario">Calendario</NavLink>
+                <NavLink to="/mapa">Mapa</NavLink>
                 <NavLink to="/planificador">Planificador</NavLink>
-                <NavLink to="/mapa">Mapa - Zonas suscritas</NavLink>
                 <NavLink to="/resources">Resources</NavLink>
             
             </nav>

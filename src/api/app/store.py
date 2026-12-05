@@ -161,3 +161,25 @@ def ultima_corrida() -> dict | None:
         return None
     lineas = ruta.read_text(encoding="utf-8").strip().splitlines()
     return json.loads(lineas[-1]) if lineas else None
+
+
+def resumen_zonas(region, mes) -> list[dict]:
+    """para cada zona: índice de un mes (AAAA-MM) y lo normal para ese mes del año (de la climatología).
+    si el mes no está completo, lo normal se escala por la fracción de días que hay"""
+    return consultar(f"""
+        select m.zona_id as zone, round(m.indice, 2) as index, m.dias as days,
+               extract(day from last_day(strptime(m.mes || '-01', '%Y-%m-%d')))::int as days_in_month,
+               round(c.mediana, 2) as median, round(c.p25, 2) as p25, round(c.p75, 2) as p75, round(c.maximo, 2) as max
+        from read_parquet('{_tabla(region, "armonizado_mensual")}') m
+        join read_parquet('{_tabla(region, "climatologia_mensual")}') c
+          on c.zona_id = m.zona_id and c.mes_del_anio = m.mes_del_anio
+        where m.mes = ? order by m.zona_id""", [mes])
+
+
+def climatologia_zonas(region, mes_del_anio) -> list[dict]:
+    """lo típico de cada zona en un mes del año (sin el total de la región)"""
+    return consultar(f"""
+        select zona_id as zone, round(mediana, 2) as median, round(p25, 2) as p25, round(p75, 2) as p75,
+               round(media, 2) as mean, anios as years
+        from read_parquet('{_tabla(region, "climatologia_mensual")}')
+        where mes_del_anio = ? and zona_id != 'total' order by median, zona_id""", [mes_del_anio])
