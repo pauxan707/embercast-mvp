@@ -1,8 +1,5 @@
+import LinkRecurso from "../componentes/LinkRecurso";
 
-export default function Resources() {
-  return <h1>About Us</h1>;
-}
-/*
 const SECCIONES = [
   {
     nombre: "Datos",
@@ -68,4 +65,24 @@ const SECCIONES = [
     ],
   },
 ];
-*/
+
+export default function Resources() {
+  return (
+    <section className="contenedor resources">
+      <h1 className="titulo-grande">Resources</h1>
+      <p className="intro">
+        Todo lo que usamos para construir EmberCast sale de datos abiertos de la NASA. Acá están las fuentes, las
+        herramientas para explorarlas y el desafío base del proyecto.
+      </p>
+
+      {SECCIONES.map((seccion) => (
+        <div className="seccion" key={seccion.nombre}>
+          <p className="etiqueta">{seccion.nombre}</p>
+          <div className="grilla">
+            {seccion.recursos.map((r) => <LinkRecurso key={r.titulo} {...r} />)}
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
