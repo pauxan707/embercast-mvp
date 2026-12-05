@@ -6,6 +6,7 @@ import Planificador from "./paginas/Planificador";
 import Mapa from "./paginas/Map";
 import AboutUs from "./paginas/AboutUs";
 import Resources from "./paginas/Resources";
+import Calendario from "./paginas/Calendario";
 import { useEffect } from 'react';
 
 function App() {
@@ -18,6 +19,7 @@ function App() {
       <Routes>
         <Route path="/" element={<Home/>}/>
         <Route path="/planificador" element={<Planificador/>}/>
+        <Route path="/calendario" element={<Calendario/>}/>
         <Route path="/mapa" element={<Mapa/>}/>
         <Route path="/about" element={<AboutUs/>}/>
         <Route path="/resources" element={<Resources/>}/>

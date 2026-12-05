@@ -170,3 +170,23 @@ def test_carpeta_de_datos_en_el_contenedor(monkeypatch):
     # con DATA_DIR definida no tiene que intentar calcular la ruta del repo (eso rompió el arranque en Cloud Run)
     monkeypatch.setenv("DATA_DIR", "/tmp/data")
     assert str(store._dir_data("/srv/app/store.py")) == "/tmp/data"
+
+
+def test_resumen_de_zonas_compara_con_lo_normal(cliente):
+    datos = pedir(cliente, "/regions/uy/zones/summary?month=2023-01").json()["data"]
+    por_zona = {f["zone"]: f for f in datos}
+    assert por_zona["UY-AR"]["name"] == "Artigas" and por_zona["UY-AR"]["partial"] is False
+    assert por_zona["UY-RO"]["index"] == 0 and por_zona["UY-RO"]["level"] == "normal"  # Rocha nunca tiene fuego
+    assert pedir(cliente, "/regions/uy/zones/summary?month=2023-1").status_code == 400
+    assert pedir(cliente, "/regions/uy/zones/summary?month=1990-01").status_code == 404
+
+
+def test_nivel():
+    from src.api.app.main import nivel
+    assert [nivel(1, 2, 5, 9), nivel(3, 2, 5, 9), nivel(6, 2, 5, 9), nivel(10, 2, 5, 9)] == ["low", "normal", "high", "record"]
+
+
+def test_climatologia_de_zonas_ordenada_de_menos_a_mas(cliente):
+    datos = pedir(cliente, "/regions/uy/zones/climatology?month=1").json()["data"]
+    assert [f["zone"] for f in datos] == ["UY-RO", "UY-AR"]
+    assert pedir(cliente, "/regions/uy/zones/climatology?month=13").status_code == 400

@@ -1,16 +1,30 @@
-# React + Vite
+# EmberCast · web
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Interfaz en React (Vite). Todos los datos los pide a la API de EmberCast (`src/api/`), no hay archivos de datos en la web.
 
-Currently, two official plugins are available:
+## Correr en una compu
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Necesita Node 22 y la API corriendo (ver el README de la raíz).
 
-## React Compiler
+```
+cd web
+npm install
+cp .env.example .env        # y poner VITE_API_URL=http://localhost:8000
+npm run dev                 # http://localhost:5173
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+`npm run lint` revisa el código y `npm run build` arma la versión publicable en `dist/`.
 
-## Expanding the ESLint configuration
+## Páginas
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+| Ruta | Qué muestra | Rutas de la API |
+| --- | --- | --- |
+| `#/calendario` | Calendario de quemas (meses × años), comparación con lo normal, gráfico anual armonizado vs. sin armonizar, CSV | `/activity`, `/climatology`, `/meta` |
+| `#/mapa` | Departamentos según la actividad del mes frente a lo normal y focos de la última semana | `/zones`, `/zones/summary`, `/cells`, `/meta` |
+| `#/planificador` | Lo típico de un departamento en un mes y los departamentos más tranquilos ese mes | `/climatology`, `/zones/climatology` |
+
+Las llamadas a la API están todas en `src/api/rutas.js`.
+
+## Publicación
+
+`.github/workflows/web.yml` la construye y la publica en GitHub Pages cuando cambia `web/` en `main`. La URL de la API sale de la variable del repositorio `API_URL`.
