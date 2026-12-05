@@ -41,7 +41,7 @@ class Region:
     prop_id: str = "shapeISO"      # campos del geojson de zonas (así vienen en geoBoundaries)
     prop_nombre: str = "shapeName"
     tolerancia_zona: float = 0.03  # si una celda cae fuera de los polígonos, se asigna a la zona más cercana si está a menos de esto (grados)
-    calibracion_vigente: str = "v1"  # la calibración que usa la corrida diaria
+    calibracion_vigente: str = "v2"  # la calibración que usa la corrida diaria
     fuentes: tuple = field(default=FUENTES)
 
 
