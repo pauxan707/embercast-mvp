@@ -39,7 +39,7 @@ def control_fechas_completas(diario: pd.DataFrame) -> list:
 
 def control_valores(diario: pd.DataFrame) -> list:
     problemas = []
-    for col in ["celdas_modis", "celdas_terra", "celdas_viirs", "indice", "indice_bajo", "indice_alto"]:
+    for col in ["celdas_modis", "celdas_terra", "celdas_viirs", "celdas_noaa20", "indice", "indice_bajo", "indice_alto"]:
         if diario[col].isna().any():
             problemas.append(f"{col} tiene valores vacíos")
         if (diario[col] < 0).any():
@@ -98,8 +98,9 @@ def armar_meta(r: Region, version: str, diario: pd.DataFrame, cal: dict) -> dict
     sensores = {sat: {"desde": str(d["fecha"].min()), "hasta": str(d["fecha"].max()), "detecciones_validas": int((d["estado"] == "ok").sum())}
                 for sat, d in det.groupby("satelite")}
     # desde qué día los datos son preliminares (NRT): FIRMS los reprocesa después y pueden cambiar un poco
-    fuente_ref = FUENTE_DE_SATELITE[cal["parametros"]["referencia"][0]]
-    hasta_definitivo = cubierto_hasta(r, fuente_ref, origenes=("archivo", "api_sp"))
+    sats = cal["parametros"]["referencia"] + cal["parametros"].get("respaldo", {}).get("satelites", [])
+    definitivos = [cubierto_hasta(r, FUENTE_DE_SATELITE[s], origenes=("archivo", "api_sp")) for s in sats]
+    hasta_definitivo = max((d for d in definitivos if d), default=None)
     hasta = diario["fecha"].max().date()
     preliminar = str(hasta_definitivo + timedelta(days=1)) if hasta_definitivo and hasta_definitivo < hasta else None
     return {

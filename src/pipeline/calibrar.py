@@ -39,6 +39,26 @@ VERSIONES = {
             "hacia_atras": {"ajuste": ["2015-01-01", "2025-12-31"], "prueba": ["2012-01-20", "2014-12-31"]},
         },
     },
+    # v2: lo mismo que v1 para MODIS, más NOAA-20 de respaldo para los días que S-NPP no cubre
+    # (S-NPP dejó de tener datos en FIRMS el 02/11/2026)
+    "v2": {
+        "descripcion": "v1 + NOAA-20 de respaldo para los días sin S-NPP",
+        "referencia": ["SNPP"],
+        "modis": ["Terra", "Aqua"],
+        "inicio_viirs": "2012-01-20",
+        "inicio_aqua": "2002-07-04",
+        "ajuste": ["2012-01-20", "2025-12-31"],
+        "shrinkage": 200.0,
+        "validaciones": {
+            "hacia_adelante": {"ajuste": ["2012-01-20", "2018-12-31"], "prueba": ["2019-01-01", "2025-12-31"]},
+            "hacia_atras": {"ajuste": ["2015-01-01", "2025-12-31"], "prueba": ["2012-01-20", "2014-12-31"]},
+        },
+        "respaldo": {
+            "satelites": ["NOAA20"],
+            "ajuste": ["2019-01-01", "2025-12-31"],  # los años completos en que funcionaron los dos
+            "validacion": {"ajuste": ["2019-01-01", "2022-12-31"], "prueba": ["2023-01-01", "2025-12-31"]},
+        },
+    },
 }
 
 
@@ -64,17 +84,20 @@ def ventana(d: pd.DataFrame, rango) -> pd.DataFrame:
 
 
 def factores(d: pd.DataFrame, col_modis: str, shrinkage: float):
-    """devuelve el factor nacional y una Series con el factor de cada zona"""
+    """devuelve el factor nacional y una Series con el factor de cada zona.
+    col_modis es la columna del sensor que se lleva a unidades de VIIRS S-NPP (modis, terra o noaa20)"""
     por_zona = d.groupby("zona_id")[[col_modis, "viirs"]].sum()
     k_nac = por_zona["viirs"].sum() / por_zona[col_modis].sum()
     k_zona = (por_zona["viirs"] + k_nac * shrinkage) / (por_zona[col_modis] + shrinkage)
     return float(k_nac), k_zona
 
 
-def validar(d: pd.DataFrame, ajuste, prueba, shrinkage: float) -> dict:
-    """calcula los factores con unos años y mira qué tan bien predicen VIIRS a partir de MODIS en otros años"""
-    k_nac, k_zona = factores(ventana(d, ajuste), "modis", shrinkage)
+def validar(d: pd.DataFrame, ajuste, prueba, shrinkage: float, col="modis") -> dict:
+    """calcula los factores con unos años y mira qué tan bien predicen VIIRS S-NPP a partir de otro sensor
+    (MODIS, o NOAA-20 para el respaldo) en otros años"""
+    k_nac, k_zona = factores(ventana(d, ajuste), col, shrinkage)
     p = ventana(d, prueba).copy()
+    p["modis"] = p[col]  # el resto de la función usa "modis" como nombre del sensor que se calibra
     p["pred"] = p["modis"] * p["zona_id"].map(k_zona).fillna(k_nac)
     p["mes"] = p["fecha"].dt.to_period("M")
     p["anio"] = p["fecha"].dt.year
@@ -91,13 +114,14 @@ def validar(d: pd.DataFrame, ajuste, prueba, shrinkage: float) -> dict:
         "error_anual_pct": round(mape(anual["pred"], anual["viirs"]), 1),
         "error_anual_sin_armonizar_pct": round(mape(anual["modis"], anual["viirs"]), 1),
         "sesgo_total_pct": round(float((anual["pred"].sum() - anual["viirs"].sum()) / anual["viirs"].sum() * 100), 1),
-        "por_anio": [{"anio": int(a), "predicho": round(float(f.pred)), "observado": int(f.viirs), "modis": int(f.modis)}
+        "por_anio": [{"anio": int(a), "predicho": round(float(f.pred)), "observado": int(f.viirs), col: int(f.modis)}
                      for a, f in anual.iterrows()],
     }
 
 
-def dispersion(d: pd.DataFrame, k_zona: pd.Series) -> dict:
-    """cuánto se mueve el cociente VIIRS/MODIS: año a año (nacional) y mes a mes en cada zona"""
+def dispersion(d: pd.DataFrame, k_zona: pd.Series, col="modis") -> dict:
+    """cuánto se mueve el cociente VIIRS/MODIS (o VIIRS/NOAA-20): año a año (nacional) y mes a mes en cada zona"""
+    d = d.assign(modis=d[col])
     anual = d.assign(anio=d["fecha"].dt.year).groupby("anio")[["viirs", "modis"]].sum()
     cocientes = anual["viirs"] / anual["modis"].clip(lower=1)
     zm = d.assign(mes=d["fecha"].dt.to_period("M")).groupby(["zona_id", "mes"])[["viirs", "modis"]].sum().reset_index()
@@ -110,6 +134,25 @@ def dispersion(d: pd.DataFrame, k_zona: pd.Series) -> dict:
     }
 
 
+def respaldo(ca: pd.DataFrame, p: dict, zonas: list) -> dict:
+    """factor del satélite de respaldo (NOAA-20) a unidades de S-NPP, con su dispersión y su validación.
+    solo usa los días en que los dos observaron (que alguno haya visto fuego ese día en la región)"""
+    r = p["respaldo"]
+    n = conteo_diario(ca, r["satelites"]).rename(columns={"celdas": "noaa20"})
+    v = conteo_diario(ca, p["referencia"]).rename(columns={"celdas": "viirs"})
+    d = n.merge(v, how="outer").fillna(0)
+    d["fecha"] = pd.to_datetime(d["fecha"])
+    ajuste = ventana(d, r["ajuste"])
+    k_nac, k_zona = factores(ajuste, "noaa20", p["shrinkage"])
+    val = r["validacion"]
+    return {
+        "factor_nacional": round(k_nac, 4),
+        "zonas": {z: round(float(k_zona.get(z, k_nac)), 4) for z in zonas},
+        "dispersion": dispersion(ajuste, k_zona, col="noaa20"),
+        "validacion": validar(d, val["ajuste"], val["prueba"], p["shrinkage"], col="noaa20"),
+    }
+
+
 def calibrar(ca: pd.DataFrame, p: dict) -> dict:
     """calcula una versión de la calibración y la devuelve como diccionario"""
     d = tabla_superposicion(ca, p)
@@ -117,12 +160,18 @@ def calibrar(ca: pd.DataFrame, p: dict) -> dict:
     ajuste = ventana(d, p["ajuste"])
     k_nac, k_zona = factores(ajuste, "modis", p["shrinkage"])
     kt_nac, kt_zona = factores(ajuste, "terra", p["shrinkage"])
+    extra = {}
+    if "respaldo" in p:
+        res = respaldo(ca, p, zonas)
+        extra["respaldo"] = {k: v for k, v in res.items() if k != "zonas"}
     return {
         "parametros": p,
         "factor_nacional": {"modis": round(k_nac, 4), "terra": round(kt_nac, 4)},
         "zonas": [{"zona_id": z, "k": round(float(k_zona.get(z, k_nac)), 4), "kT": round(float(kt_zona.get(z, kt_nac)), 4),
+                   **({"kN": res["zonas"][z]} if extra else {}),  # factor NOAA-20 -> S-NPP
                    "celdas_modis_ajuste": int(ajuste.loc[ajuste.zona_id == z, "modis"].sum()),
                    "celdas_viirs_ajuste": int(ajuste.loc[ajuste.zona_id == z, "viirs"].sum())} for z in zonas],
+        **extra,
         "dispersion": dispersion(ajuste, k_zona),
         "validaciones": {nombre: validar(d, v["ajuste"], v["prueba"], p["shrinkage"])
                          for nombre, v in p["validaciones"].items()},
@@ -146,6 +195,7 @@ def correr(r: Region, version: str, forzar: bool = False) -> dict:
     salida.write_text(json.dumps(resultado, indent=1, ensure_ascii=False, default=str), encoding="utf-8")
 
     return {"archivo": str(salida), "factor_nacional": resultado["factor_nacional"],
+            "respaldo": {k: v for k, v in resultado.get("respaldo", {}).items() if k != "dispersion"} or None,
             "dispersion": {k: v for k, v in resultado["dispersion"].items() if k != "cociente_por_anio"},
             "validaciones": {n: {k: v for k, v in val.items() if k != "por_anio"} for n, val in resultado["validaciones"].items()}}
 
