@@ -5,6 +5,7 @@ import { getCeldas, getMeta, getResumenZonas, getZonas } from "../api/rutas";
 import AvisoDatos from "../componentes/AvisoDatos";
 import TipoDato from "../componentes/TipoDato";
 import { NIVELES, fechaCorta, nombreMes, redondear } from "../utiles";
+import { leerZonas, guardarZonas } from "../suscripciones";
 
 const CENTRO_URUGUAY = [-32.6, -55.9];
 const DIAS_CELDAS = 7;
@@ -24,7 +25,14 @@ export default function Mapa() {
   const [celdas, setCeldas] = useState(null);
   const [verCeldas, setVerCeldas] = useState(true);
   const [error, setError] = useState(null);
+  const [seguidas, setSeguidas] = useState(leerZonas);
 
+  // seguir o dejar de seguir un departamento
+  function alternar(id) {
+    const nuevas = seguidas.includes(id) ? seguidas.filter((z) => z !== id) : [...seguidas, id];
+    setSeguidas(nuevas);
+    guardarZonas(nuevas);
+  }
   // límites de los departamentos y último mes con datos
   useEffect(() => {
     Promise.all([getZonas(), getMeta()])
@@ -54,7 +62,8 @@ export default function Mapa() {
 
   function estilo(feature) {
     const z = porZona[feature.properties.id];
-    return { color: "#451e1e", weight: 1, fillOpacity: 0.75, fillColor: z ? NIVELES[z.level].color : "#ddd" };
+    const seguida = seguidas.includes(feature.properties.id);
+    return { color: "#451e1e", weight: seguida ? 3 : 1, fillOpacity: 0.75, fillColor: z ? NIVELES[z.level].color : "#ddd" };
   }
 
   function alCrearZona(feature, capa) {
@@ -95,7 +104,7 @@ export default function Mapa() {
             url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
           />
           {zonas && resumen.datos.length > 0 && (
-            <GeoJSON key={resumen.mes} data={zonas} style={estilo} onEachFeature={alCrearZona} />
+            <GeoJSON key={resumen.mes + seguidas.join()} data={zonas} style={estilo} onEachFeature={alCrearZona} />
           )}
           {verCeldas && celdas && (
             <GeoJSON key={`celdas-${ultimoDia}`} data={celdas}
@@ -111,12 +120,35 @@ export default function Mapa() {
               {total.partial && " El mes todavía no terminó: se compara con la parte proporcional."}
             </p>
           )}
+
+          {seguidas.length > 0 && (
+            <div className="mis-zonas">
+              <h3>Mis zonas</h3>
+              {seguidas.filter((id) => porZona[id]).map((id) => {
+                const z = porZona[id];
+                return (
+                  <div className="mi-zona" key={id}>
+                    <i style={{ background: NIVELES[z.level].color }}></i>
+                    <div>
+                      <strong>{z.name}</strong>
+                      <span>{NIVELES[z.level].nombre} · {redondear(z.index)} celdas (lo normal: {redondear(z.median)})</span>
+                    </div>
+                    <button className="seguir" onClick={() => alternar(id)}>Quitar</button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          
           <ol>
             {ranking.map((z) => (
               <li key={z.zone}>
                 <i style={{ background: NIVELES[z.level].color }}></i>
                 <span>{z.name}</span>
                 <span className="cifra">{redondear(z.index)} <small>/ {redondear(z.median)}</small></span>
+                <button className="seguir" onClick={() => alternar(z.zone)}>
+                  {seguidas.includes(z.zone) ? "★" : "☆"}
+                </button>
               </li>
             ))}
           </ol>

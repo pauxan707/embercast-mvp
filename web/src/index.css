@@ -487,7 +487,7 @@ td.anomalia,
 
 .lista-zonas li {
   display: grid;
-  grid-template-columns: 16px 1fr auto;
+  grid-template-columns: 16px 1fr auto auto;
   gap: 10px;
   align-items: center;
   padding: 5px 0;
@@ -503,6 +503,47 @@ td.anomalia,
 
 .cifra small {
   color: #736b61;
+}
+
+.seguir {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 18px;
+  color: #d85225;
+}
+
+.mis-zonas {
+  border: 1px solid #e4dccd;
+  padding: 10px;
+  margin-bottom: 16px;
+}
+
+.mis-zonas h3 {
+  margin: 0 0 8px;
+}
+
+.mi-zona {
+  display: grid;
+  grid-template-columns: 16px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 5px 0;
+}
+
+.mi-zona i {
+  width: 14px;
+  height: 14px;
+  border: 1px solid #736b61;
+}
+
+.mi-zona span {
+  display: block;
+  font-size: 13px;
+}
+
+.mi-zona .seguir {
+  font-size: 14px;
 }
 
 /*Planificador*/
