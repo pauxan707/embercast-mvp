@@ -20,7 +20,7 @@ MAX_DIAS_CELDAS = 31  # para que las respuestas del mapa no sean enormes
 
 # el pipeline guarda los valores en español, la api responde en inglés como el resto del contrato
 TRADUCCION = {
-    "viirs": "viirs", "modis_calibrado": "modis_calibrated", "terra_calibrado": "terra_calibrated", "mixto": "mixed",
+    "viirs": "viirs", "noaa20_calibrado": "noaa20_calibrated", "modis_calibrado": "modis_calibrated", "terra_calibrado": "terra_calibrated", "mixto": "mixed",
     "baja": "low", "nominal": "nominal", "alta": "high",
     "ok": "ok", "no_vegetacion": "non_vegetation", "baja_confianza": "low_confidence",
     "reemplazada": "replaced", "fuente_fija": "static_source", "fuera_de_pais": "outside_country",

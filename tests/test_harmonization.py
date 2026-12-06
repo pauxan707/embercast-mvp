@@ -2,6 +2,7 @@
 from datetime import date
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 import shapely
@@ -168,3 +169,44 @@ def test_controles_detectan_problemas():
     # el histórico cambió mucho
     duplicado = diario.assign(indice=diario["indice"] * 2)
     assert control_contra_anterior(duplicado, diario)
+
+
+# calibración v2: NOAA-20 de respaldo
+CAL_V2 = {**CAL, "version": "v2",
+          "parametros": {**CAL["parametros"], "respaldo": {"satelites": ["NOAA20"]}},
+          "respaldo": {"dispersion": {"sd_log_anio": 0.05}},
+          "zonas": [{"zona_id": "A", "k": 2.0, "kT": 8.0, "kN": 0.9}, {"zona_id": "B", "k": 3.0, "kT": 9.0, "kN": 1.1}]}
+
+
+def test_sin_snpp_se_usa_noaa20_calibrado():
+    ca = celdas([
+        ("A", "2026-11-01", "SNPP", 1, 1),
+        ("A", "2026-11-01", "NOAA20", 1, 1), ("A", "2026-11-01", "NOAA20", 1, 2),  # con S-NPP, NOAA-20 se ignora
+        ("A", "2026-11-05", "NOAA20", 1, 1), ("A", "2026-11-05", "NOAA20", 1, 2),
+        ("A", "2026-11-05", "Aqua", 1, 1),
+    ])
+    dias = pd.date_range("2026-11-01", "2026-11-06")
+    cubiertos = {"referencia": set(dias[:2]), "respaldo": set(dias[:5])}  # S-NPP hasta el 2, NOAA-20 hasta el 5
+    d = armonizar_diario(ca, CAL_V2, ["A"], date(2026, 11, 1), date(2026, 11, 6), cubiertos).set_index("fecha")
+    assert d.loc["2026-11-01", "fuente"] == "viirs" and d.loc["2026-11-01", "indice"] == 1
+    assert d.loc["2026-11-05", "fuente"] == "noaa20_calibrado"
+    assert d.loc["2026-11-05", "indice"] == pytest.approx(0.9 * 2)
+    assert d.loc["2026-11-05", "indice_alto"] == pytest.approx(0.9 * 2 * np.exp(0.05))
+    # si no hay ni S-NPP ni NOAA-20, queda MODIS calibrado
+    assert d.loc["2026-11-06", "fuente"] == "modis_calibrado"
+
+
+def test_v1_sin_respaldo_no_usa_noaa20():
+    ca = celdas([("A", "2026-11-05", "NOAA20", 1, 1)])
+    cubiertos = {"referencia": set(), "respaldo": set(pd.date_range("2026-11-05", "2026-11-05"))}
+    d = armonizar_diario(ca, CAL, ["A"], date(2026, 11, 5), date(2026, 11, 5), cubiertos)
+    assert d["fuente"].tolist() == ["modis_calibrado"]
+
+
+@pytest.mark.skipif(not CELDAS.exists(), reason="requiere correr el pipeline (descargar, normalizar, grilla)")
+def test_v2_mantiene_modis_y_calibra_noaa20():
+    ca = pd.read_parquet(CELDAS)
+    v1, v2 = calibrar(ca, VERSIONES["v1"]), calibrar(ca, VERSIONES["v2"])
+    assert v2["factor_nacional"] == v1["factor_nacional"]  # la parte de MODIS no cambia
+    assert 0.8 < v2["respaldo"]["factor_nacional"] < 1.2   # NOAA-20 y S-NPP ven casi lo mismo
+    assert v2["respaldo"]["validacion"]["error_anual_pct"] < 10
