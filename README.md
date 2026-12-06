@@ -1,9 +1,29 @@
 # EmberCast MVP
 
-Registro armonizado de focos de calor MODIS y VIIRS (NASA FIRMS) para Uruguay, servido a través de una API. Proyecto del Reto informático (UCU), Equipo 3.
+Registro armonizado de focos de calor MODIS y VIIRS (NASA FIRMS) para Uruguay, servido a través de una API. Proyecto del Reto informático (UCU), Equipo 3: Antonella Amaro, Federico Baptista y Marco Carlomagno.
+
+- Web: https://embercast.earth
+
+## Estado del MVP
+ 
+Funciona:
+ 
+- Pipeline diario automático (descarga, armonización, controles y publicación), con calibración v1 y v2 (NOAA-20 de respaldo desde que S-NPP dejó de publicarse en FIRMS).
+- API pública de solo lectura con 12 rutas, tests y despliegue automático en Cloud Run.
+- Web con Calendario, Mapa (con zonas seguidas que se guardan en el navegador) y Planificador (con un consejo según la actividad: viaje, evento, trabajo en el campo o quema).
+ 
+No incluido y limitaciones:
+ 
+- El modelo de riesgo a 7 días (`src/model/`, con NASA POWER) quedó fuera del MVP.
+- El factor de calibración es fijo, pero la relación entre sensores cambia con los años
+- El período 2000–2002, con un solo satélite MODIS (Terra), es el menos confiable.
+- Los últimos días son preliminares (NRT) y pueden cambiar cuando FIRMS los reprocesa.
+- Las zonas seguidas se guardan en `localStorage`: valen solo en ese navegador.
+- La comparación con lo habitual es histórica, no un pronóstico.
+- La API no limita la cantidad de pedidos por usuario (Cloud Run nunca levanta más de dos copias).
 
 ## Estructura del proyecto
-
+ 
 ```
 embercast-mvp/
 ├── .github/workflows/
@@ -41,7 +61,8 @@ embercast-mvp/
 │   └── src/
 │       ├── api/              cliente de la API
 │       ├── componentes/      gráficos, selector de zona, encabezado, etc.
-│       └── paginas/          Home, Calendario, Mapa, Planificador, Recursos, About us
+│       ├── paginas/          Home, Calendario, Mapa, Planificador, Recursos, About us
+│       └── suscripciones.js  zonas seguidas (localStorage)
 ├── requirements-dev.in / requirements-dev.txt
 └── CNAME
 ```
@@ -88,6 +109,14 @@ Correr los tests:
 
 ```
 python -m pytest
+```
+
+Levantar la web (con `VITE_API_URL=http://localhost:8000` en `web/.env.development`):
+ 
+```
+cd web
+npm install
+npm run dev
 ```
 
 ## Pipeline de armonización
@@ -154,3 +183,12 @@ La primera vez, correr primero el pipeline y después desplegar la API (si no, l
 ## Datos
 
 Los datos los genera el pipeline (ver arriba) y no van al repositorio, salvo la calibración (`data/calibracion/`). Si están en otra carpeta, se puede indicar con la variable de entorno `DATA_DIR`.
+
+## Fuentes y créditos
+ 
+- Detecciones de fuego: [NASA FIRMS](https://firms.modaps.eosdis.nasa.gov/) (MODIS C6.1 de Terra y Aqua, VIIRS de S-NPP y NOAA-20).
+- Límites de los departamentos: [geoBoundaries](https://www.geoboundaries.org/) (gbOpen, licencia ODbL, datos de OpenStreetMap).
+- Mapa base: © [OpenStreetMap](https://www.openstreetmap.org/copyright) y © [CARTO](https://carto.com/).
+- Librerías principales: FastAPI, DuckDB, pandas, React, Vite, React Router y Leaflet.
+- Prototipo de Space Apps del que parte el MVP: [EmberCast-NASA-Space-Apps](https://github.com/pauxan707/EmberCast-NASA-Space-Apps).
+- Herramientas de IA: usamos Claude (Anthropic) como apoyo para el código de la API y el método de armonización, revisión y armado de la estructura de proyecto en el README. Todo lo generado fue revisado, adaptado e integrado por el equipo. 

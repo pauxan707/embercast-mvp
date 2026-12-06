@@ -554,6 +554,11 @@ td.anomalia,
   margin-top: 12px;
 }
 
+.consejo {
+  margin-top: 12px;
+  font-weight: 600;
+}
+
 .plan h3 {
   font-size: 18px;
   font-weight: 600;

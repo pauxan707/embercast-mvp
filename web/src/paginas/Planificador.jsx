@@ -4,6 +4,33 @@ import TipoDato from "../componentes/TipoDato";
 import { MESES, MESES_CORTOS, redondear } from "../utiles";
 
 const ALTERNATIVAS = 5;
+// qué conviene hacer según la actividad y qué tan movido es el mes
+const ACTIVIDADES = {
+  viaje: {
+    nombre: "Viaje",
+    tranquilo: "Buen mes para viajar: el fuego no debería ser un problema.",
+    intermedio: "Se puede viajar, pero conviene mirar el mapa antes de salir.",
+    movido: "Si podés elegir, mirá los departamentos con menos actividad de abajo.",
+  },
+  evento: {
+    nombre: "Evento al aire libre",
+    tranquilo: "Buen mes para un evento al aire libre.",
+    intermedio: "Se puede hacer, pero tené un plan B por si hay humo cerca.",
+    movido: "Riesgo de humo o cortes: considerá otro mes u otro lugar.",
+  },
+  campo: {
+    nombre: "Trabajo en el campo",
+    tranquilo: "Mes tranquilo para cosechar o trabajar con maquinaria.",
+    intermedio: "Cuidado con chispas de maquinaria en días secos y ventosos.",
+    movido: "Mes de mucho fuego: tené agua y cortafuegos preparados.",
+  },
+  quema: {
+    nombre: "Quema controlada",
+    tranquilo: "Suele ser el mejor momento para una quema, siempre con permiso.",
+    intermedio: "Posible, pero solo con permiso y en días sin viento.",
+    movido: "No es buen mes: es cuando más se escapan los fuegos.",
+  },
+};
 
 // qué tan movido es un mes comparado con los otros meses del año en la misma zona
 function veredicto(meses, mes) {
@@ -40,6 +67,7 @@ export default function Planificador() {
   const [resultado, setResultado] = useState(null);
   const [error, setError] = useState(null);
   const clave = `${zona}-${mes}`;  // lo que se está pidiendo; el resultado guarda la suya
+  const [actividad, setActividad] = useState("viaje");
 
   //lista para el selector
   useEffect(() =>{
@@ -93,6 +121,12 @@ export default function Planificador() {
             {MESES.map((nombre, i) => <option key={nombre} value={i + 1}>{nombre}</option>)}
           </select>
         </label>
+        <label className="selector">
+          Actividad
+          <select value={actividad} onChange={(e) => setActividad(e.target.value)}>
+            {Object.entries(ACTIVIDADES).map(([clave, a]) => <option key={clave} value={clave}>{a.nombre}</option>)}
+          </select>
+        </label>
         {resultado && <TipoDato tipo={resultado.tipo} />}
       </div>
 
@@ -108,6 +142,7 @@ export default function Planificador() {
               En un {MESES[mes - 1].toLowerCase()} típico hay {redondear(resultado.delMes.median)} celdas de 1 km con fuego
               en {nombreZona}; la mitad de los años está entre {redondear(resultado.delMes.p25)} y {redondear(resultado.delMes.p75)}.
             </p>
+            <p className="consejo">{ACTIVIDADES[actividad].nombre}: {ACTIVIDADES[actividad][v.clase]}</p>
           </div>
 
           <div>
