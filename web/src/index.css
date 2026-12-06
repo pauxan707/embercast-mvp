@@ -661,3 +661,61 @@ td.anomalia,
   color: #736b61;
   font-size: 14px;
 }
+
+/* celus */
+@media (max-width: 700px) {
+  .contenedor {
+    padding: 0 16px;
+  }
+
+  .titulo-grande {
+    font-size: 36px;
+  }
+
+  .titulo-seccion {
+    font-size: 28px;
+  }
+
+  header {
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .logo {
+    width: 200px;
+    height: auto;
+  }
+
+  header nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  header nav a {
+    margin: 0 6px;
+  }
+
+  .tarjetas,
+  .pie-github {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .grilla,
+  .plan,
+  .mapa-y-lista {
+    grid-template-columns: 1fr;
+  }
+
+  .mapa-leaflet {
+    height: 380px;
+  }
+
+  .recurso {
+    flex-direction: column;
+    gap: 8px;
+  }
+}
