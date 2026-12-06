@@ -6,21 +6,47 @@ Registro armonizado de focos de calor MODIS y VIIRS (NASA FIRMS) para Uruguay, s
 
 ```
 embercast-mvp/
-├── data/                   datos armonizados, uno por región
-│   └── uy/harmonized.json
+├── .github/workflows/
+│   ├── pipeline-diario.yml   corre el pipeline todos los días
+│   ├── deploy-api.yml        despliega la API en Cloud Run
+│   ├── web.yml               publica la web en GitHub Pages
+│   └── tests.yml             corre los tests en cada push
+├── data/
+│   └── calibracion/uy/       calibración del satélite (v1.json, v2.json)
 ├── src/
-│   └── api/                API en FastAPI
-│       ├── app/
-│       │   ├── main.py     rutas de la API
-│       │   └── store.py    lectura de los datos (único módulo que conoce el formato)
-│       └── requirements.txt
-└── tests/
-    ├── test_api.py         tests de la API
-    ├── test_harmonization.py
-    └── test_modelo.py
+│   ├── api/                  API en FastAPI
+│   │   ├── app/
+│   │   │   ├── main.py         rutas de la API
+│   │   │   ├── store.py        lectura de los datos (único módulo que conoce el formato)
+│   │   │   └── sincronizar.py  baja de R2 la versión vigente
+│   │   ├── Dockerfile
+│   │   └── requirements.in / requirements.txt
+│   └── pipeline/             descarga, armonización y publicación
+│       ├── descarga.py         datos de FIRMS
+│       ├── normalizar.py       esquema común y filtros
+│       ├── grilla.py           celdas activas de 1 km
+│       ├── calibrar.py         calibración entre sensores
+│       ├── armonizar.py        índice diario, mensual y climatología
+│       ├── publicar.py         controles y publicación de versiones
+│       ├── remoto.py           sincronización con R2
+│       ├── config.py           configuración
+│       └── requirements.in / requirements.txt
+├── tests/
+│   ├── test_api.py           tests de la API
+│   ├── test_harmonization.py tests de la armonización
+│   ├── test_descarga.py      tests de la descarga
+│   └── test_remoto.py        tests de la sincronización con R2
+├── web/                      interfaz en React (Vite)
+│   ├── public/               logo, íconos y CNAME
+│   └── src/
+│       ├── api/              cliente de la API
+│       ├── componentes/      gráficos, selector de zona, encabezado, etc.
+│       └── paginas/          Home, Calendario, Mapa, Planificador, Recursos, About us
+├── requirements-dev.in / requirements-dev.txt
+└── CNAME
 ```
 
-Falta implementra: `src/pipeline/` (descarga de FIRMS y armonización), `src/model/` (modelo de riesgo a 7 días con NASA POWER) y `web/` (interfaz en React).
+Falta implementar `src/model/` (modelo de riesgo a 7 días con NASA POWER), que quedó fuera del MVP.
 
 ## Instalación
 
